@@ -64,6 +64,7 @@ def main():
             r = [spearmanr(s[g.index], g['y_' + k]).statistic for _, g in d.groupby('season')]
             print(f'{k:8} {name:16} rank match {np.mean(r):.3f}', np.round(r, 2))
     ranks = {'Dynasty ADP': lambda t: t.dadp.values, 'Algorithm': lambda t: ('value', t.dynasty.values)}
+    ranks['Redraft ADP'] = lambda t: t.adp.where(t.adp < 200, 200 + t.dadp).values
     if d.decr.notna().any(): ranks['Dynasty experts'] = lambda t: t.decr.fillna(t.dadp + 60).values
     o = Parallel(-1)(delayed(hold)(g, ranks, repl, s, 3) for g in G for s in range(S))
     r = pd.DataFrame(sum(o, []), columns=['season', 'rank', 'year', 'win']); r.to_parquet(f'{D}/hold_{a}_{b}.parquet')
@@ -72,6 +73,9 @@ def main():
     for k in y:
         if k == 'Dynasty ADP': continue
         e = (y[k] - y['Dynasty ADP']).values; bs = rng.choice(e, (10000, len(e))).mean(1)
+        if k == 'Algorithm':
+            for other in ('Redraft ADP', 'Dynasty experts'):
+                if other in y: z = (y[k] - y[other]).values; q = rng.choice(z, (10000, len(z))).mean(1); print(f'Algorithm minus {other} {z.mean():+.3f}, 90% range {np.quantile(q, .05):+.3f} to {np.quantile(q, .95):+.3f}, better in {(z > 0).sum()} of {len(z)}')
         print(f'{k} minus dynasty ADP {e.mean():+.3f}, 90% range {np.quantile(bs, .05):+.3f} to {np.quantile(bs, .95):+.3f}, better in {(e > 0).sum()} of {len(e)}')
 
 

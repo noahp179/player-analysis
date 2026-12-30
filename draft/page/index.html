@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Draft pick grades</title>
+<meta name="claude:search" content="A lookup tool that grades fantasy football draft picks from 2014 to 2026 in PPR leagues. Search a player or season, switch between redraft, keeper and dynasty, see a draft-day grade, a result grade and every week's points, and regrade a player at a different pick. Also shows how the grading algorithm did against average draft position and expert rankings.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#11131a);--ink:light-dark(#14161d,#f1f2f6);--soft:light-dark(#5b6070,#a4a9b8);--line:light-dark(#dfe2ea,#2c303d);--panel:light-dark(#f3f5fa,#1a1d27);--band:light-dark(#1b3fc4,#1a2f8f);--mark:light-dark(#1b3fc4,#7f9bff);--hot:light-dark(#e4541b,#ff7d47);
+--A:light-dark(#1b3fc4,#7f9bff);--At:light-dark(#fff,#0c1130);--B:light-dark(#b9c8fb,#2c3f8c);--C:light-dark(#dfe2ea,#383d4c);--D:light-dark(#ffd0ba,#7a3417);--F:light-dark(#c8400c,#ff7d47);--Ft:light-dark(#fff,#2b0d00)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,52px) max(5vw,16px)}.in{max-width:1180px;margin:auto}
+h1,h2,h3{line-height:1.08;margin:0;text-wrap:balance;font-weight:750}h1{font-size:clamp(32px,5.4vw,50px);font-stretch:85%}h2{font-size:clamp(24px,3.4vw,32px);font-stretch:88%}h3{font-size:22px}
+p{margin:.6em 0;max-width:66ch}
+.top{background:var(--band);color:#fff}.top p{color:#e4e9ff}
+.tests{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:28px 48px;margin-top:26px}
+.tests h2{font-size:20px;font-stretch:100%}.tests p{font-size:15px;margin:.3em 0 .9em}
+.bar{display:grid;grid-template-columns:9.2em 1fr 3.4em;gap:10px;align-items:center;font-size:15px;padding:4px 0}
+.bar i{display:block;height:18px;background:#8ea4f5;border-radius:0 4px 4px 0}.bar.us i{background:#fff}.bar.us{font-weight:700}.bar b{font-variant-numeric:tabular-nums;font-weight:inherit;text-align:right}
+.trk{position:relative}.trk::after{content:"";position:absolute;left:62.5%;top:-4px;bottom:-4px;border-left:1px dashed #fff9}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 14px}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+button,select,input{font:inherit;color:inherit;min-height:44px}
+.seg button{border:0;background:none;padding:0 14px;cursor:pointer}.seg button[aria-pressed=true]{background:var(--mark);color:light-dark(#fff,#0c1130);font-weight:650}
+select,input{border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 12px}
+#q{flex:1 1 200px}
+:focus-visible{outline:3px solid var(--hot);outline-offset:1px}
+.wrap{display:grid;gap:28px}
+.hd,.row{display:grid;grid-template-columns:44px minmax(0,1fr) 66px 66px;gap:8px;align-items:center;width:100%;text-align:left}
+.hd{font-size:13px;color:var(--soft);padding:0 8px 6px;border-bottom:1px solid var(--line)}.hd span:nth-child(n+3){text-align:center}
+.row{border:0;border-bottom:1px solid var(--line);background:none;padding:7px 8px;cursor:pointer;min-height:52px}.row:hover{background:var(--panel)}.row[aria-expanded=true]{background:var(--panel)}
+.row>span:first-child{font-variant-numeric:tabular-nums;color:var(--soft)}.row strong{display:block;font-weight:650;line-height:1.2}.row small{color:var(--soft);font-size:13px}
+.g{justify-self:center;display:inline-grid;place-items:center;width:34px;height:34px;border-radius:7px;font-weight:750;font-size:18px}
+.gA{background:var(--A);color:var(--At)}.gB{background:var(--B)}.gC{background:var(--C)}.gD{background:var(--D)}.gF{background:var(--F);color:var(--Ft)}.g-{border:1px dashed var(--soft);color:var(--soft);font-size:13px}
+.det{background:var(--panel);padding:20px clamp(14px,2vw,24px)}
+.two{display:flex;gap:26px;margin:14px 0}.two div{display:flex;gap:10px;align-items:center;line-height:1.25;font-size:15px}.two .g{width:46px;height:46px;font-size:25px;flex:none}
+.wk{display:flex;gap:2px;height:150px;position:relative;align-items:flex-end;margin-top:12px}
+.wk button{flex:1;padding:0;border:0;background:none;height:100%;min-height:0;display:flex;align-items:flex-end;cursor:pointer}.wk i{display:block;width:100%;max-width:26px;margin:auto auto 0;background:var(--C);border-radius:4px 4px 0 0}.wk .up i{background:var(--mark)}.wk [aria-pressed=true] i{outline:2px solid var(--hot)}
+.wk hr{position:absolute;left:0;right:0;margin:0;border:0;border-top:1.5px dashed var(--ink);pointer-events:none}
+.ax{display:flex;gap:2px;font-size:13px;color:var(--soft);border-top:1px solid var(--line)}.ax span{flex:1;text-align:center}
+.read{font-size:15px;min-height:3em;margin:.6em 0}
+.re{display:flex;flex-wrap:wrap;gap:10px;align-items:center;border-top:1px solid var(--line);padding-top:14px;margin-top:14px}.re input{width:84px}.re output{font-size:15px;flex:1 1 200px}
+.yr{display:grid;grid-template-columns:6.5em 1fr 5.5em;gap:10px;align-items:center;font-size:15px;padding:3px 0}.yr i{display:block;height:14px;background:var(--mark);border-radius:0 4px 4px 0;min-width:2px}.yr b{text-align:right;font-variant-numeric:tabular-nums}
+#more{margin:14px 0;padding:0 18px;border:1px solid var(--line);border-radius:8px;background:none;cursor:pointer}
+.side{display:none}
+@media(min-width:920px){.wrap{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr)}.side{display:block}.side .det{position:sticky;top:16px;border-radius:12px}.list .det{display:none}}
+.how{background:var(--panel)}.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px 44px;margin-top:18px}.cols p{font-size:16px;margin:.4em 0}
+table{border-collapse:collapse;width:100%;max-width:620px;margin-top:14px;font-variant-numeric:tabular-nums}th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left}th{font-size:14px;color:var(--soft);font-weight:500}
+</style></head><body>
+<header class="top band"><div class="in">
+<h1>The algorithm beats the crowd in dynasty drafts, but not in one-season drafts</h1>
+<p>Each bar is how often a team drafted that way outscored another team in the same week of a 12-team PPR league. Every season was graded without seeing it first. The dashed line is an even 50%.</p>
+<div class="tests"><section><h2>One-season league</h2><p>2020 to 2026 drafts. The gaps are too small to call.</p><div id="t1"></div></section>
+<section><h2>Dynasty league, roster held three years</h2><p>2020 to 2024 drafts. It beat dynasty ADP in all five. Its lead over the experts, three of five, could be luck.</p><div id="t2"></div></section></div>
+</div></header>
+<main class="band"><div class="in">
+<h2>Look up any pick</h2>
+<p>The draft-day grade uses only what was known before the season. The result grade is what the pick returned next to others taken at about the same spot. Expected and got are points above a free pickup.</p>
+<div class="ctl"><div class="seg" id="fmt" role="group" aria-label="League type"><button data-v="r">Redraft</button><button data-v="k">Keeper</button><button data-v="d">Dynasty</button></div>
+<select id="yr" aria-label="Season"></select><select id="pos" aria-label="Position"><option value="">All positions</option><option>QB</option><option>RB</option><option>WR</option><option>TE</option></select>
+<select id="sort" aria-label="Sort"><option value="s">Draft order</option><option value="g">Best draft-day grade</option><option value="h">Best result</option></select>
+<input id="q" type="search" placeholder="Search a player" aria-label="Search a player"></div>
+<div class="wrap"><div class="list"><div class="hd"><span>Pick</span><span>Player</span><span>Draft day</span><span>Result</span></div><div id="rows">Loading picks</div><button id="more" hidden>Show more</button></div><div class="side" id="side"></div></div>
+</div></main>
+<section class="how band"><div class="in"><h2>How much to trust the grades</h2>
+<p>Share of 2020 and later picks that ended up with an A or B result, by the grade they got on draft day.</p>
+<table><thead><tr><th>Draft-day grade</th><th>Redraft</th><th>Keeper</th><th>Dynasty</th></tr></thead><tbody id="trust"></tbody></table>
+<div class="cols"><div><h3>How a pick is graded</h3><p>The algorithm starts from what past players at that position and draft spot returned. It then adjusts for age, past scoring and workload, touchdown luck, injuries, a new team, teammates drafted ahead, the quarterback, and NFL draft position.</p><p>Value is counted in points above a player you could pick up for free, week by week. The grade compares that value with what the draft spot normally returns.</p></div>
+<div><h3>Keeper and dynasty</h3><p>Keeper counts this season and next. Dynasty counts three seasons. Each later year counts 80% of the one before it. In keeper leagues, enter the pick you would give up to see whether the player was worth keeping.</p><p>Keeper grades sorted players about as well as ADP did, not better.</p></div>
+<div><h3>What this can't tell you</h3><p>In redraft, the grades did no better than knowing a player's position and draft spot. Injuries decide a lot of it.</p><p>The dynasty test covers five drafts, ignores trades, and stops after three years, which favors proven players over prospects. 2026 runs through week 16, and its ADP includes a few drafts held during week 1.</p></div></div>
+<p>Sources: Fantasy Football Calculator (draft position), FantasyPros through DynastyProcess (expert rankings), nflverse (stats). Scoring is full PPR with 4-point passing touchdowns.</p></div></section>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const T={t1:[['Algorithm',49.3,1],['ADP',51.0],['Expert rankings',51.4]],t2:[['Algorithm',61.9,1],['Dynasty experts',59.3],['Redraft ADP',56.7],['Dynasty ADP',51.2]]};
+for(const k in T)$(k).innerHTML=T[k].map(([n,v,u])=>`<div class="bar${u?' us':''}"><span>${n}</span><span class="trk"><i style="width:${v/80*100}%"></i></span><b>${v.toFixed(1)}%</b></div>`).join('');
+const st={f:'d',y:'2023',p:'',s:'s',q:'',n:40,sel:null,at:null,w:null};let R=[],C;
+const SP={r:1,k:2,d:3},NAME={r:'redraft',k:'keeper',d:'dynasty'},rnd=p=>`round ${Math.ceil(p/12)}`;
+const curve=(y,f,p)=>{const x=C.spots,c=C.curves[y][f],l=Math.log(Math.max(1,Math.min(200,p)));let i=1;while(i<x.length-1&&Math.log(x[i])<l)i++;const a=Math.log(x[i-1]),b=Math.log(x[i]);return c[i-1]+(c[i]-c[i-1])*(l-a)/(b-a)};
+const cut=(q,c)=>'ABCDF'[c.filter(z=>q<z).length];
+const chip=g=>g?`<span class="g g${g}">${g}</span>`:`<span class="g g-" title="Not finished yet">TBD</span>`;
+function regrade(r,f,p){const v=r.f[f],e=v[3]-curve(r.y,f,p),all=R.filter(o=>o.y===r.y&&o.f[f]).map(o=>o.f[f][3]-curve(r.y,f,o.f[f][0]));
+ const g=cut(all.filter(x=>x<=e).length/all.length,[.85,.6,.3,.1]);let h=null;
+ if(v[4]!=null){const l=Math.log(p),k=R.filter(o=>o.f[f]&&o.f[f][4]!=null).sort((a,b)=>Math.abs(l-Math.log(a.f[f][0]))-Math.abs(l-Math.log(b.f[f][0]))).slice(0,80).map(o=>o.f[f][4]);h=cut((k.filter(x=>x<v[4]).length+k.filter(x=>x<=v[4]).length)/160,[.8,.6,.4,.2])}return[g,h]}
+const view=()=>{const q=st.q.trim().toLowerCase();const a=R.filter(r=>r.f[st.f]&&(q?r.n.toLowerCase().includes(q):r.y==st.y)&&(!st.p||r.p===st.p));
+ const f=st.f,by={s:(a,b)=>b.y-a.y&&q?b.y-a.y:a.f[f][0]-b.f[f][0],g:(a,b)=>a.f[f][1].localeCompare(b.f[f][1])||a.f[f][0]-b.f[f][0],h:(a,b)=>(b.f[f][4]??-1)-(a.f[f][4]??-1)}[st.s];return a.sort(by)};
+function detail(r){const f=st.f,v=r.f[f],p=st.at||v[0],[g,h]=st.at?regrade(r,f,st.at):[v[1],v[2]];
+ const max=Math.max(25,...r.w.map(x=>x||0)),pl=r.w.filter(x=>x!=null),up=pl.filter(x=>x>r.b).length,tot=pl.reduce((a,b)=>a+b,0),wi=st.w;
+ const msg=wi==null?`${tot.toFixed(0)} points in ${pl.length} game${pl.length===1?'':'s'}. Beat a free pickup (dashed line, ${r.b.toFixed(1)}) in ${up} of ${r.w.length} weeks. Tap a week for its score.`:`Week ${wi+1}: ${r.w[wi]==null?'did not play':r.w[wi].toFixed(1)+' points'}.`;
+ const ym=Math.max(1,...r.v.map(x=>x||0));
+ return `<div class="det"><h3>${esc(r.n)}, ${r.y}</h3><div>${r.p}, ${esc(r.t)}${r.age?`, age ${r.age}`:''}. Taken at pick ${v[0].toFixed(0)} on average.</div>
+ <div class="two"><div>${chip(g)}<span>Draft day<br>expected ${v[3]}</span></div><div>${chip(h)}<span>Result<br>${v[4]==null?'not finished':'got '+v[4]}</span></div></div>
+ <strong>Points each week</strong><div class="wk"><hr style="bottom:${r.b/max*100}%">${r.w.map((x,i)=>`<button data-w="${i}" class="${x>r.b?'up':''}" aria-pressed="${wi===i}" aria-label="Week ${i+1}: ${x==null?'did not play':x+' points'}" title="Week ${i+1}: ${x==null?'did not play':x}"><i style="height:${Math.max(0,x||0)/max*100}%"></i></button>`).join('')}</div>
+ <div class="ax">${r.w.map((x,i)=>`<span>${(i+1)%2?i+1:''}</span>`).join('')}</div><div class="read" aria-live="polite">${msg}</div>
+ ${f==='r'?'':`<strong>Points above a free pickup</strong>${r.v.slice(0,SP[f]).map((x,i)=>`<div class="yr"><span>${r.y+i}</span><span><i style="width:${(x||0)/ym*100}%"></i></span><b>${x==null?'not played':x}</b></div>`).join('')}`}
+ <div class="re"><label for="at">${f==='k'?'Kept or taken at pick':'Taken at pick'}</label><input id="at" class="at" type="number" inputmode="numeric" min="1" max="200" value="${Math.round(p)}"><output>${st.at?`At pick ${st.at} (${rnd(st.at)}), that spot normally returns ${curve(r.y,f,st.at).toFixed(0)}.`:`That is ${rnd(p)} of 12 teams. Change it to regrade the pick.`}</output></div></div>`}
+function draw(){for(const b of $('fmt').children)b.setAttribute('aria-pressed',b.dataset.v===st.f);$('yr').value=st.y;$('pos').value=st.p;$('sort').value=st.s;if($('q').value!==st.q)$('q').value=st.q;
+ const a=view();if(!a.some(r=>r===st.sel)){st.sel=null;st.at=st.w=null}const big=innerWidth>=920;if(!st.sel&&a.length&&big)st.sel=a[0];
+ const f=st.f;$('rows').innerHTML=a.slice(0,st.n).map(r=>{const o=r===st.sel;return `<button class="row" data-i="${R.indexOf(r)}" aria-expanded="${o}"><span>${r.f[f][0].toFixed(0)}</span><span><strong>${esc(r.n)}</strong><small>${r.p}, ${esc(r.t)}${st.q?`, ${r.y}`:''}</small></span>${chip(r.f[f][1])}${chip(r.f[f][2])}</button>${o&&!big?detail(r):''}`}).join('')||`<p>${st.q?'No drafted player matches that name.':`No ${NAME[f]} draft list for ${st.y}.`}</p>`;
+ $('more').hidden=a.length<=st.n;$('side').innerHTML=st.sel&&big?detail(st.sel):''}
+$('fmt').onclick=e=>{const v=e.target.dataset.v;if(v){st.f=v;st.at=null;draw()}};
+for(const[i,k]of[['yr','y'],['pos','p'],['sort','s']])$(i).onchange=e=>{st[k]=e.target.value;if(k==='y')st.q='';st.n=40;draw()};
+$('q').oninput=e=>{st.q=e.target.value;st.n=40;draw()};$('more').onclick=()=>{st.n+=60;draw()};
+document.querySelector('.wrap').addEventListener('click',e=>{const r=e.target.closest('.row'),w=e.target.closest('[data-w]');if(r){const x=R[r.dataset.i];st.sel=x===st.sel&&innerWidth<920?null:x;st.at=st.w=null;draw()}else if(w){const i=+w.dataset.w;st.w=st.w===i?null:i;draw()}});
+document.querySelector('.wrap').addEventListener('change',e=>{if(e.target.classList.contains('at')){const n=Math.round(+e.target.value);st.at=n>=1?Math.min(200,n):null;draw()}});
+let big0=innerWidth>=920;addEventListener('resize',()=>{const b=innerWidth>=920;if(b!==big0){big0=b;if(R.length)draw()}});
+Promise.all(['picks.json','curves.json'].map(u=>fetch(u).then(r=>r.json()))).then(([a,c])=>{R=a;C=c[0];const Y=[...new Set(R.map(r=>r.y))].sort((a,b)=>b-a);$('yr').innerHTML=Y.map(y=>`<option>${y}</option>`).join('');
+ $('trust').innerHTML=[...'ABCDF'].map(g=>`<tr><td>${chip(g)}</td>${['r','k','d'].map(f=>{const x=R.filter(r=>r.y>=2020&&r.f[f]&&r.f[f][2]&&r.f[f][1]===g);return `<td>${Math.round(100*x.filter(r=>'AB'.includes(r.f[f][2])).length/x.length)}% of ${x.length}</td>`}).join('')}</tr>`).join('');
+ const go=d=>{if(d&&d.f){Object.assign(st,d,{sel:null});const s=d.key&&R.find(r=>r.n===d.key[0]&&r.y===d.key[1]);if(s)st.sel=s}draw();window.claude?.hot?.snapshot(()=>({...st,sel:null,key:st.sel&&[st.sel.n,st.sel.y]}))};
+ window.claude?.hot?.ready?window.claude.hot.ready(go):go(window.claude?.hot?.data)}).catch(e=>{$('rows').textContent='The picks did not load. Reload the page to try again.';console.error(e)});
+}
+</script></body></html>

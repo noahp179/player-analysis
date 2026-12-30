@@ -36,6 +36,10 @@ The lineup, odds and reasons are calculated in the app and need no AI. Claude ad
 - Recent form and matchup rank are shown as context but do not change the projection. `npm run backtest -- 2025 5 17` shows why: blending them in made projections slightly worse in both 2025 and 2026.
 - The spread behind the start/sit odds was fitted on 2026. On 2025, which it never saw, calls rated 57% came true 56% of the time and calls rated 82% came true 84%.
 
+## Draft pick grades
+
+[`draft/`](draft/README.md) grades past PPR draft picks and tests the grades on seasons they were not built on. It did not beat ADP or expert rankings in one-season leagues. In dynasty leagues it beat dynasty ADP in all five drafts tested.
+
 ## Limits
 
 - `api.sleeper.com` projections and stats are what Sleeper's own app uses, but they are not in its public docs and could change.
