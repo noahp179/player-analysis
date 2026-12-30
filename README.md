@@ -6,6 +6,8 @@ Keys: `1` `2` `3` switch screens, `↑` `↓` step through players, `/` finds a 
 
 Football, basketball, hockey, baseball and Premier League soccer all run on the same engine. The sport's roster slots, stats and labels live in [`src/sports.ts`](src/sports.ts).
 
+This week lists each player's pros and cons, worked out in `scout` in [`src/engine.ts`](src/engine.ts). Tick up to five players anywhere in the app to compare them side by side.
+
 ## Run it
 
 ```bash

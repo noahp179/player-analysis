@@ -5,7 +5,7 @@ import type { Lineup, Move, Pickup, Risk } from '../engine';
 import type { Answer, Brain, Turn } from '../ai';
 
 export type View = 'week' | 'pickups' | 'players';
-export type DialogKey = { kind: 'slot'; i: number } | { kind: 'menu' } | { kind: 'connect' } | { kind: 'claude' };
+export type DialogKey = { kind: 'slot'; i: number } | { kind: 'menu' } | { kind: 'connect' } | { kind: 'claude' } | { kind: 'compare' };
 export type Seats = (string | null)[];
 export interface Chat { turns: (Turn & { a?: Answer })[]; live: string; busy: boolean; err: string; news: boolean; setNews: (b: boolean) => void; clear: () => void }
 
@@ -16,11 +16,14 @@ export interface Game {
   /** Swaps still worth making, and swaps planned but not yet made in Sleeper. */
   mv: Move[]; todo: Move[]; ups: Pickup[];
   risk: Risk; setRisk: (r: Risk) => void;
-  go: (v: View) => void; open: (s: DialogKey) => void;
+  go: (v: View) => void; open: (s: DialogKey) => void; close: () => void;
   /** Shows a player in the side panel, compared with `vs` when given. */
   player: (p?: Player, vs?: Player) => void; sel: { id: string; vs?: string };
   apply: (m: Move) => void; applyAll: () => void; seat: (i: number, p: Player) => void; reset: () => void;
+  /** Players picked to compare side by side, up to MAX_PICKS. */
+  picks: string[]; toggle: (id: string) => void; clearPicks: () => void;
   brain: Brain | null; ask: (q: string) => void; chat: Chat;
 }
+export const MAX_PICKS = 5;
 export const GameCtx = createContext<Game>(null!);
 export const useGame = () => useContext(GameCtx);

@@ -214,7 +214,8 @@ export function trends(sport: Sport, p: Player): Trend[] {
   }).filter(t => t.series.length);
 }
 
-export interface Reason { for: boolean; text: string }
+/** `brief` is the same fact in a few words, for tight rows. */
+export interface Reason { for: boolean; text: string; brief?: string }
 const f1 = (n: number) => n.toFixed(1);
 export const ord = (n: number) => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
 export const matchup = (w: World, p: Player) => p.opp ? w.allow[`${p.opp}|${p.pos}`] : undefined;
@@ -234,16 +235,47 @@ export function reasons(w: World, a: Player, b?: Player): Reason[] {
   } else out.push({ for: expected(a) > 0, text: a.status === 'done' ? `Scored ${f1(expected(a))} points this week.` : `Projected for ${f1(expected(a))} points under your scoring.` });
   if (a.hist.length >= 4) {
     const d = last(a) - season(a);
-    if (Math.abs(d) >= Math.max(1.5, season(a) * .15)) out.push({ for: d > 0, text: `${d > 0 ? 'Running hot' : 'Cooling off'}: ${f1(last(a))} a week over the last three, ${f1(season(a))} on the season.` });
+    if (Math.abs(d) >= Math.max(1.5, season(a) * .15)) out.push({ for: d > 0, text: `${d > 0 ? 'Running hot' : 'Cooling off'}: ${f1(last(a))} a week over the last three, ${f1(season(a))} on the season.`, brief: `${d > 0 ? 'Hot' : 'Cold'}: ${f1(last(a))} last 3, ${f1(season(a))} average` });
   }
   const mu = matchup(w, a);
   if (mu) {
     const third = mu.of / 3;
-    if (mu.rank <= third) out.push({ for: true, text: `${a.opp} allow the ${mu.rank === 1 ? '' : ord(mu.rank) + ' '}most points to ${posName(sport, a.pos)}, ${f1(mu.avg)} a game.` });
-    else if (mu.rank > 2 * third) { const r = mu.of - mu.rank + 1; out.push({ for: false, text: `${a.opp} allow the ${r === 1 ? '' : ord(r) + ' '}fewest points to ${posName(sport, a.pos)}, ${f1(mu.avg)} a game.` }); }
+    if (mu.rank <= third) out.push({ for: true, brief: `${a.opp} allow ${mu.rank === 1 ? '' : ord(mu.rank) + ' '}most to ${posName(sport, a.pos)}`, text: `${a.opp} allow the ${mu.rank === 1 ? '' : ord(mu.rank) + ' '}most points to ${posName(sport, a.pos)}, ${f1(mu.avg)} a game.` });
+    else if (mu.rank > 2 * third) { const r = mu.of - mu.rank + 1; out.push({ for: false, brief: `${a.opp} allow ${r === 1 ? '' : ord(r) + ' '}fewest to ${posName(sport, a.pos)}`, text: `${a.opp} allow the ${r === 1 ? '' : ord(r) + ' '}fewest points to ${posName(sport, a.pos)}, ${f1(mu.avg)} a game.` }); }
   }
   const use = trends(sport, a).slice(0, 3).filter(t => Math.abs(t.change) >= .2 && t.season > 1).sort((x, y) => Math.abs(y.change) - Math.abs(x.change))[0];
-  if (use) out.push({ for: use.good, text: `${use.label} ${use.change > 0 ? 'up' : 'down'} to ${use.unit === '%' ? Math.round(use.recent) + '%' : f1(use.recent)} over the last three, from ${use.unit === '%' ? Math.round(use.season) + '%' : f1(use.season)}.` });
-  if (a.injury && !isOut(a)) out.push({ for: false, text: `Listed ${a.injury}${a.injuryPart ? ` (${a.injuryPart.toLowerCase()})` : ''}. Check again before kickoff.` });
+  if (use) out.push({ for: use.good, brief: `${use.label} ${use.change > 0 ? 'up' : 'down'} to ${use.unit === '%' ? Math.round(use.recent) + '%' : f1(use.recent)} from ${use.unit === '%' ? Math.round(use.season) + '%' : f1(use.season)}`, text: `${use.label} ${use.change > 0 ? 'up' : 'down'} to ${use.unit === '%' ? Math.round(use.recent) + '%' : f1(use.recent)} over the last three, from ${use.unit === '%' ? Math.round(use.season) + '%' : f1(use.season)}.` });
+  if (a.injury && !isOut(a)) out.push({ for: false, brief: `${a.injury}${a.injuryPart ? ` (${a.injuryPart.toLowerCase()})` : ''}`, text: `Listed ${a.injury}${a.injuryPart ? ` (${a.injuryPart.toLowerCase()})` : ''}. Check again before kickoff.` });
   return out;
+}
+
+/** Everything for and against one player this week, strongest first. The projection itself is left out: it is shown beside this. */
+export function scout(w: World, p: Player): { pros: Reason[]; cons: Reason[] } {
+  if (isOut(p)) return { pros: [], cons: [{ for: false, text: `Listed ${p.injury}${p.injuryPart ? ` (${p.injuryPart.toLowerCase()})` : ''}. Not expected to play.`, brief: `${p.injury}${p.injuryPart ? ` (${p.injuryPart.toLowerCase()})` : ''}` }] };
+  if (!p.games && p.status !== 'done') return { pros: [], cons: [{ for: false, text: 'No game this week.', brief: 'No game this week' }] };
+  const sport = SPORTS[w.sport], names = posName(sport, p.pos), rest = reasons(w, p).slice(1), hurt = rest.filter(r => /^Listed /.test(r.text)), out: Reason[] = [...hurt];
+  if (expected(p) <= 0) out.push({ for: false, text: 'Projected for no points this week.', brief: 'Projected for no points' });
+  else if (!locked(p)) {
+    // How this projection stacks up against the number of starters the league needs at the position.
+    const rank = 1 + Object.values(w.players).filter(x => x.pos === p.pos && x.id !== p.id && expected(x) > expected(p)).length;
+    const need = w.teams.length * Math.max(1, w.league.slots.filter(s => s === p.pos).length);
+    if (rank <= need / 2) out.push({ for: true, text: `The ${rank === 1 ? 'top' : ord(rank) + '-highest'} projection among ${names} this week.`, brief: `${ord(rank)} among ${names} this week` });
+    else if (rank > need * 1.25) out.push({ for: false, text: `Only the ${ord(rank)}-highest projection among ${names} this week.`, brief: `Only ${ord(rank)} among ${names} this week` });
+  }
+  out.push(...rest.filter(r => !hurt.includes(r)));
+  const n = p.hist.length, avg = mean(p.hist.map(h => h.pts)), duds = p.hist.filter(h => h.pts < avg / 2).length;
+  if (n >= 6 && avg > 0) {
+    if (duds / n <= .1) out.push({ for: true, text: `Steady: ${duds ? `under half their average in only ${duds} of ${n} games` : `never under half their average in ${n} games`}.`, brief: duds ? `Steady: ${duds} dud${duds > 1 ? 's' : ''} in ${n} games` : `Steady: no duds in ${n} games` });
+    else if (duds / n >= .3) out.push({ for: false, text: `Up and down: under half their average in ${duds} of ${n} games.`, brief: `Up and down: ${duds} duds in ${n} games` });
+  }
+  return { pros: out.filter(r => r.for), cons: out.filter(r => !r.for) };
+}
+
+/** Chance each player has the highest score of the group, treating scores as independent and roughly normal. */
+export function topChances(w: World, ps: Player[]): number[] {
+  const sport = SPORTS[w.sport], d = ps.map(p => ({ m: expected(p), s: Math.max(.4, spread(sport, p)) }));
+  const lo = Math.min(...d.map(x => x.m - 5 * x.s)), hi = Math.max(...d.map(x => x.m + 5 * x.s)), N = 1500, h = (hi - lo) / N;
+  const out = d.map((x, i) => { let t = 0; for (let k = 0; k < N; k++) { const v = lo + (k + .5) * h; t += Math.exp(-(((v - x.m) / x.s) ** 2) / 2) / x.s * d.reduce((q, y, j) => j === i ? q : q * cdf((v - y.m) / y.s), 1); } return t; });
+  const sum = out.reduce((a, b) => a + b, 0);
+  return out.map(x => x / sum);
 }

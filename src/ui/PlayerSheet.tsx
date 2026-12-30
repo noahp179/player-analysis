@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Player, World } from '../types';
 import { SPORTS, posName } from '../sports';
-import { beats, expected, isOut, locked, matchup, mean, ord, range, reasons, trends } from '../engine';
+import { beats, expected, isOut, locked, matchup, mean, ord, range, reasons, scout, trends } from '../engine';
 import { pastProjections } from '../sleeper';
 import { teamColor } from '../teams';
+import { PickBox } from './Compare';
 import { useGame } from './game';
 import { Face, Icon, Reasons, Tag, day, form, full, game, last, n1, pct, plus, pts, seasonAvg, short, useWidth } from './bits';
 
@@ -67,6 +68,7 @@ export function PlayerSheet({ id, vs: vs0 }: { id: string; vs?: string }) {
     : owner ? { t: `On ${owner.name}.` }
     : up ? { t: up.now > .05 ? `Pick up: ${plus(up.now)} pts this week.` : 'Worth a bench spot.', s: [up.startsFor && `Starts ahead of ${up.startsFor.name}.`, up.drop && `Drop ${up.drop.name}.`].filter(Boolean).join(' ').replaceAll('..', '.') }
     : { t: 'Available, but would not improve your team.' };
+  const sc = scout(w, p);
   const fmt = (v: number, u?: string) => u === '%' ? Math.round(v) + '%' : n1(v);
   const q = b ? `Compare ${p.name} with ${b.name} this week. Who should I start, and why?` : mine ? `Should I start or sit ${p.name} this week?` : owner ? `How worried should I be about ${p.name} this week?` : `Should I pick up ${full(p)}, and who would I drop?`;
   return <div className="ps">
@@ -74,8 +76,8 @@ export function PlayerSheet({ id, vs: vs0 }: { id: string; vs?: string }) {
     <div className="verdict"><div><b>{verdict.t}</b>{'s' in verdict && verdict.s && <span>{verdict.s}</span>}</div>{'m' in verdict && verdict.m && <button className="main" onClick={() => g.apply(verdict.m!)}>Swap <b>{plus(verdict.m.gain)}</b></button>}</div>
     <div className="figs"><div><b>{done ? n1(p.actual ?? 0) : pts(p)}</b><span>{done ? 'final' : p.projSource === 'average' ? 'estimated' : 'projected'}</span></div><div><b>{n1(seasonAvg(p))}</b><span>average</span></div><div><b>{n1(form(p))}</b><span>last three</span></div></div>
 
-    <section><h3>{b ? `${last(p)} against ${last(b)}` : 'What the numbers say'}</h3>
-      <Reasons list={reasons(w, p, b)} />
+    <section>{b ? <><div className="head"><h3>{last(p)} against {last(b)}</h3><PickBox p={p} label /></div><Reasons list={reasons(w, p, b)} /></>
+      : <>{(['pros', 'cons'] as const).map((k, i) => <div className="side-why" key={k}><div className="head"><h3>{i ? 'Cons' : 'Pros'}</h3>{!i && <PickBox p={p} label />}</div>{sc[k].length ? <Reasons list={sc[k]} /> : <p className="hint">{i ? 'No red flags in the numbers.' : 'Nothing stands out this week.'}</p>}</div>)}</>}
       {b && expected(b) > 0 && expected(p) > 0 && <p className="odds"><b>{pct(beats(w, p, b))}</b> of the time, {last(p)} outscores {last(b).replace(/\.$/, '')}.</p>}
       <button className="askbar" onClick={() => g.ask(q)}><Icon n="ask" size={20} />{b ? `Ask Claude: ${last(p)} or ${last(b)}?` : `Ask Claude about ${last(p)}`}<Icon n="right" size={18} /></button>
     </section>

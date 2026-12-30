@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import type { Player, World } from '../types';
 import { SPORTS, eligible, slotName } from '../sports';
-import { expected, locked, range, reasons, total, winProb, type Move, type Risk } from '../engine';
+import { expected, locked, range, reasons, scout, total, winProb, type Move, type Risk } from '../engine';
 import { teamColor } from '../teams';
+import { PickBox } from './Compare';
 import { useGame } from './game';
 import { Face, Icon, Meta, Pills, Tag, day, last, n1, pct, plus, short } from './bits';
 
@@ -36,13 +37,17 @@ function SwapCard({ w, m }: { w: World; m: Move }) {
 const HOW: Record<Risk, string> = { safe: 'Leans to steady scorers. Best when you are the favorite.', balanced: 'The highest projected total.', upside: 'Leans to boom-or-bust scorers. Best when you are the underdog.' };
 
 export function Week() {
-  const g = useGame(), { w, me, opp, plan, theirs, best, mv, todo, sport, sel } = g, [drag, setDrag] = useState('');
+  const g = useGame(), { w, me, opp, plan, theirs, best, mv, todo, sport, sel } = g, [drag, setDrag] = useState(''), [show, setShowRaw] = useState<'why' | 'foe'>(() => { try { return localStorage.getItem('fm.show') === 'foe' ? 'foe' : 'why'; } catch { return 'why'; } });
+  const setShow = (v: 'why' | 'foe') => { setShowRaw(v); try { localStorage.setItem('fm.show', v); } catch { /* not remembered */ } }, why = show === 'why' || !opp;
   const now = total(w, plan), them = total(w, theirs), top = total(w, best.ids), wp = opp ? winProb(w, plan, theirs) : 0, bp = opp ? winProb(w, best.ids, theirs) : 0;
   const bench = me.players.filter(id => !plan.includes(id) && w.players[id]).sort((a, b) => +me.reserve.includes(a) - +me.reserve.includes(b) || expected(w.players[b]) - expected(w.players[a]));
   const next = best.ids.map(id => id ? w.players[id] : undefined).filter((p): p is Player => !!p && !locked(p) && !!p.date).sort((x, y) => x.date!.localeCompare(y.date!)), firsts = next.filter(p => p.date === next[0].date);
   const span = Math.max(1, ...me.players.map(id => w.players[id]).filter(Boolean).map(p => range(sport, p).ceil)) * 1.04, held = drag ? w.players[drag] : undefined;
   const Range = ({ p }: { p: Player }) => { const r = range(sport, p); return <span className="mini" title={`Bad week ${n1(r.floor)}, good week ${n1(r.ceil)}`}>{expected(p) > 0 && <><i style={{ left: `${100 * r.floor / span}%`, right: `${100 - 100 * r.ceil / span}%` }} /><u style={{ left: `${100 * r.mid / span}%` }} /></>}</span>; };
   const cell = (p: Player, i?: number) => <button className="cell" data-pid={p.id} onClick={() => g.player(p, i == null ? mv.find(m => m.in.id === p.id)?.out : undefined)}><Face p={p} w={w} size={40} /><span className="who"><b>{p.name}</b><Meta p={p} lean /></span></button>;
+  /** The two strongest points each way. The side panel and the comparison have all of them. */
+  const Why = ({ p }: { p: Player }) => { const s = scout(w, p), side = (l: typeof s.pros, k: string, none: string) => <ul className={`why ${k}`}>{l.slice(0, 2).map((r, i) => <li key={i} title={r.text}>{r.brief ?? r.text}</li>)}{!l.length && <li className="none">{none}</li>}</ul>; return <>{side(s.pros, 'pro', 'Nothing stands out')}{side(s.cons, 'con', 'No red flags')}</>; };
+  const heads = <div className="line heads" aria-hidden><span /><span>Player</span><span>Proj.</span><span>Pros</span><span>Cons</span><span /></div>;
   return <>
     <section className="hero"><Art sport={sport.key} />
       <div className={`side ${now >= them || !opp ? 'ahead' : ''}`}><span>{me.name}</span><strong>{n1(now)}</strong></div>
@@ -56,22 +61,22 @@ export function Week() {
         {todo.length > 0 && <Todo />}
       </section>
       <section>
-        <div className="head"><h2>Lineup</h2><span className="hint">{HOW[g.risk]}</span><Pills label="Strategy" value={g.risk} onChange={g.setRisk} options={[['safe', 'Play it safe'], ['balanced', 'Most points'], ['upside', 'Swing big']]} /></div>
-        <div className="grid-table">{plan.map((id, i) => {
+        <div className="head"><h2>Lineup</h2>{opp && <Pills label="Show" value={show} onChange={setShow} options={[['why', 'Pros and cons'], ['foe', 'Matchup']]} />}<Pills label="Strategy" value={g.risk} onChange={g.setRisk} options={[['safe', 'Play it safe', HOW.safe], ['balanced', 'Most points', HOW.balanced], ['upside', 'Swing big', HOW.upside]]} /></div>
+        <div className={`grid-table ${why ? 'reasoned' : ''}`}>{why && heads}{plan.map((id, i) => {
           const slot = w.league.slots[i], p = id ? w.players[id] : undefined, o = theirs[i] ? w.players[theirs[i]!] : undefined, m = mv.find(x => x.out && x.out.id === id) ?? (!p ? mv.find(x => !x.out && x.slot === slot) : undefined);
           const can = !!held && !(p && locked(p)) && eligible(sport, slot, held.elig), x = expected(p), y = expected(o);
           return <div key={i} className={`line ${p && sel.id === p.id ? 'on' : ''} ${held ? can ? 'can' : 'cannot' : ''}`} onDragOver={e => { if (can) e.preventDefault(); }} onDrop={e => { e.preventDefault(); if (can) g.seat(i, held!); setDrag(''); }}>
-            <span className="slot">{slotName(sport, slot)}</span>
+            {why && !(p && locked(p)) ? <button className="slot" onClick={() => g.open({ kind: 'slot', i })} title={`Change who starts at ${slotName(sport, slot)}`}>{slotName(sport, slot)}<Icon n="swap" size={13} /></button> : <span className="slot">{slotName(sport, slot)}</span>}
             {p ? cell(p, i) : <button className="cell" onClick={() => g.open({ kind: 'slot', i })}><span className="who"><b>Empty</b><span className="meta">Nobody is starting here</span></span></button>}
-            {p ? <Range p={p} /> : <span />}
+            {!why && (p ? <Range p={p} /> : <span />)}
             <span className={`num ${x <= 0 ? 'zero' : ''}`}>{n1(x)}</span>
-            {m ? <button className="main small" onClick={() => g.apply(m)} title={`Start ${m.in.name}`}>{last(m.in)} <b>{plus(m.gain)}</b></button> : p && locked(p) ? <span /> : <button className="change" onClick={() => g.open({ kind: 'slot', i })}><Icon n="swap" size={17} />Change</button>}
-            {opp && <><span className={`num foe ${y > x ? 'wins' : ''}`}>{n1(y)}</span>{o ? <button className="cell foe" data-pid={o.id} onClick={() => g.player(o)}><span className="who"><b>{short(o)}</b><Meta p={o} lean tight /></span><Face p={o} w={w} size={40} /></button> : <span className="cell foe">Empty</span>}</>}
+            {why ? <>{p ? <Why p={p} /> : <><span /><span /></>}{p ? <PickBox p={p} /> : <span />}</> : <>{m ? <button className="main small" onClick={() => g.apply(m)} title={`Start ${m.in.name}`}>{last(m.in)} <b>{plus(m.gain)}</b></button> : p && locked(p) ? <span /> : <button className="change" onClick={() => g.open({ kind: 'slot', i })}><Icon n="swap" size={17} />Change</button>}
+            {opp && <><span className={`num foe ${y > x ? 'wins' : ''}`}>{n1(y)}</span>{o ? <button className="cell foe" data-pid={o.id} onClick={() => g.player(o)}><span className="who"><b>{short(o)}</b><Meta p={o} lean tight /></span><Face p={o} w={w} size={40} /></button> : <span className="cell foe">Empty</span>}</>}</>}
           </div>; })}</div>
       </section>
       <section><div className="head"><h2>Bench</h2><span className="hint">Drag a player onto a lineup spot to start them</span></div>
-        <div className="grid-table bench">{bench.map(id => { const p = w.players[id], m = mv.find(x => x.in.id === id), off = me.reserve.includes(id) || locked(p); return <div key={id} className={`line ${sel.id === id ? 'on' : ''} ${off ? '' : 'grab'}`} draggable={!off} onDragStart={e => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', p.name); setDrag(id); }} onDragEnd={() => setDrag('')}>
-          <span className="slot">{me.reserve.includes(id) ? 'IR' : 'BN'}</span>{cell(p)}<Range p={p} /><span className={`num ${expected(p) <= 0 ? 'zero' : ''}`}>{n1(expected(p))}</span>{m ? <button className="main small" onClick={() => g.apply(m)}>Start</button> : <span />}</div>; })}</div>
+        <div className={`grid-table bench ${why ? 'reasoned' : ''}`}>{bench.map(id => { const p = w.players[id], m = mv.find(x => x.in.id === id), off = me.reserve.includes(id) || locked(p); return <div key={id} className={`line ${sel.id === id ? 'on' : ''} ${off ? '' : 'grab'}`} draggable={!off} onDragStart={e => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', p.name); setDrag(id); }} onDragEnd={() => setDrag('')}>
+          <span className="slot">{me.reserve.includes(id) ? 'IR' : 'BN'}</span>{cell(p)}{!why && <Range p={p} />}<span className={`num ${expected(p) <= 0 ? 'zero' : ''}`}>{n1(expected(p))}</span>{why ? <><Why p={p} /><PickBox p={p} /></> : m ? <button className="main small" onClick={() => g.apply(m)}>Start</button> : <span />}</div>; })}</div>
       </section>
       <p className="hint">Projections are Sleeper’s, rescored for your league. Bars run from a bad week to a good week.{w.sport === 'nfl' ? ' Tested over two seasons, adding recent form or matchups made projections less accurate, so those are shown as context only.' : ''}</p>
     </div>

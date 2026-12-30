@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyMove, arrange, moves, optimize, pickups, score, total, trends, winProb } from '../src/engine';
+import { applyMove, arrange, moves, optimize, pickups, scout, score, topChances, total, trends, winProb } from '../src/engine';
 import { leagueId, playoffs } from '../src/sleeper';
 import { SPORTS, eligible, posFilters } from '../src/sports';
 import type { Player, World } from '../src/types';
@@ -123,5 +123,22 @@ describe('posFilters', () => {
   it('takes any eligible position', () => {
     const f = posFilters(SPORTS.nfl, ['FLEX']).find(x => x.label === 'FLEX')!;
     expect(['RB', 'WR', 'TE', 'QB', 'K'].map(p => f.test({ pos: p, elig: [p] }))).toEqual([true, true, true, false, false]);
+  });
+});
+
+describe('scout and topChances', () => {
+  const line = (pts: number[]) => pts.map((p, i) => ({ w: i + 1, pts: p, games: 1, opp: 'X', s: {} }));
+  it('sorts facts into pros and cons', () => {
+    const a = P('a', 'WR', 15, { hist: line([10, 11, 10, 11, 10, 11, 18, 19, 20]) }), b = P('b', 'WR', 9, { injury: 'Questionable', injuryPart: 'Knee', hist: line([20, 2, 19, 1, 22, 3, 5, 4, 6]) }), c = P('c', 'WR', 9, { injury: 'Out' });
+    const w = W([a, b, c], ['WR'], ['a', 'b', 'c'], ['a']);
+    expect(scout(w, a).pros.map(r => r.brief)).toEqual(expect.arrayContaining([expect.stringMatching(/^Hot/), 'Steady: no duds in 9 games']));
+    expect(scout(w, b).cons[0].brief).toBe('Questionable (knee)');
+    expect(scout(w, b).cons.some(r => /^Up and down/.test(r.brief!))).toBe(true);
+    expect(scout(w, c)).toMatchObject({ pros: [], cons: [{ brief: 'Out' }] });
+  });
+  it('gives chances that add up and favor the higher projection', () => {
+    const ps = [P('a', 'WR', 15), P('b', 'WR', 12), P('c', 'WR', 12), P('d', 'WR', 0, { injury: 'Out' })], t = topChances(W(ps, ['WR'], [], []), ps);
+    expect(t.reduce((x, y) => x + y, 0)).toBeCloseTo(1);
+    expect(t[0]).toBeGreaterThan(t[1]); expect(t[1]).toBeCloseTo(t[2]); expect(t[3]).toBeLessThan(.02);
   });
 });

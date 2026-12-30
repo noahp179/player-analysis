@@ -26,6 +26,7 @@ const PATHS: Record<string, ReactNode> = {
   swap: <path d="M7.5 4v15M4 7.5 7.5 4 11 7.5M16.5 20V5M13 16.5l3.5 3.5 3.5-3.5" />,
   right: <path d="m9 5 7 7-7 7" />, left: <path d="m15 5-7 7 7 7" />, down: <path d="m5 9 7 7 7-7" />,
   x: <path d="M6 6l12 12M18 6 6 18" />, check: <path d="m5 12.5 4.5 4.5L19 7.5" />, send: <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" />,
+  plus: <path d="M12 5v14M5 12h14" />,
   into: <path d="M4 12h15M13 6l6 6-6 6" />,
 };
 export const Icon = ({ n, size = 24 }: { n: string; size?: number }) => <svg className="icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{PATHS[n]}</svg>;
@@ -82,10 +83,10 @@ export function useWidth<T extends Element>(): [React.RefObject<T | null>, numbe
   return [ref, wd];
 }
 
-export function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
+export function Sheet({ label, onClose, children, wide }: { label: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { const d = ref.current!; if (!d.open) d.showModal(); }, []);
-  return <dialog ref={ref} className="sheet" aria-label={label} onCancel={e => { e.preventDefault(); onClose(); }} onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+  return <dialog ref={ref} className={`sheet ${wide ? 'big' : ''}`} aria-label={label} onCancel={e => { e.preventDefault(); onClose(); }} onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
     <div className="sheet-in"><button className="round" onClick={onClose} aria-label="Close"><Icon n="x" size={18} /></button><div className="sheet-body">{children}</div></div>
   </dialog>;
 }

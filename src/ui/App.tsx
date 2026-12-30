@@ -5,7 +5,8 @@ import { applyMove, arrange, locked, moves, optimize, pickups, total, winProb, t
 import { SYSTEM, accountBrain, context, describe, keyBrain, readKey, saveKey, type Answer, type Brain, type Turn } from '../ai';
 import { loadLeague, readLeague } from '../sleeper';
 import { loadDemo } from '../demo';
-import { GameCtx, type DialogKey, type Game, type Seats, type View } from './game';
+import { Compare, Tray } from './Compare';
+import { GameCtx, type DialogKey, type Game, type Seats, type View, MAX_PICKS } from './game';
 import { Ask } from './Ask';
 import { Connect, type OnLeague } from './Connect';
 import { PlayerSheet } from './PlayerSheet';
@@ -76,7 +77,7 @@ function ClaudeSheet({ brain, onKey }: { brain: Brain | null; onKey: (k: string,
 }
 
 function Main({ world, brain, error, onDemo, onLeague, refresh, leave, onKey }: { world: World; brain: Brain | null; error: string; onDemo: (s: SportKey) => void; onLeague: OnLeague; refresh: () => void; leave: () => void; onKey: (k: string, r: boolean) => void }) {
-  const [view, setView] = useState<View>(viewFromHash), [risk, setRisk] = useState<Risk>('balanced'), [dialog, setDialog] = useState<DialogKey>(), [tab, setTab] = useState<'player' | 'ask'>('player'), [picked, setPicked] = useState<{ id: string; vs?: string }>();
+  const [view, setView] = useState<View>(viewFromHash), [risk, setRisk] = useState<Risk>('balanced'), [dialog, setDialog] = useState<DialogKey>(), [tab, setTab] = useState<'player' | 'ask'>('player'), [picked, setPicked] = useState<{ id: string; vs?: string }>(), [picks, setPicks] = useState<string[]>([]);
   const real = world.teams.find(t => t.rosterId === world.me)!, set = useMemo<Seats>(() => world.league.slots.map((_, i) => real.starters[i] || null), [world]), sport = SPORTS[world.sport];
   const slot = `fm.plan.${world.league.id}.${world.sport}.${world.season}.${world.week}`;
   // A saved plan only holds while the lineup it was made from is still the one set in Sleeper, and nobody in it has changed teams or locked.
@@ -114,7 +115,8 @@ function Main({ world, brain, error, onDemo, onLeague, refresh, leave, onKey }: 
   useEffect(() => { if (brain && waiting.current) { const q = waiting.current; waiting.current = ''; close(); void send(q, brain); } }, [brain]);
 
   const g: Game = {
-    w, me, opp, sport, plan, set, theirs, best, mv, todo, ups, risk, setRisk, go, open, brain, ask,
+    w, me, opp, sport, plan, set, theirs, best, mv, todo, ups, risk, setRisk, go, open, close, brain, ask,
+    picks, clearPicks: () => setPicks([]), toggle: id => setPicks(l => l.includes(id) ? l.filter(x => x !== id) : l.length < MAX_PICKS ? [...l, id] : l),
     sel, player: (p, vs) => { if (p) { setPicked({ id: p.id, vs: vs?.id }); setTab('player'); close(); } },
     apply: m => { setPlan(applyMove(w, plan, m, best), `${last(m.in)} in${m.out ? `, ${last(m.out)} out` : ''}`); close(); },
     applyAll: () => setPlan(best.ids, 'Best lineup set'),
@@ -149,14 +151,14 @@ function Main({ world, brain, error, onDemo, onLeague, refresh, leave, onKey }: 
       <nav aria-label="Main">{VIEWS.map(([v, l], i) => <a key={v} href={`#${v}`} aria-current={view === v ? 'page' : undefined} onClick={e => { e.preventDefault(); go(v); }}><Icon n={v === 'week' ? 'team' : v} size={21} />{l}{v === 'week' && mv.length > 0 ? <i aria-label={`${mv.length} swaps to make`}>{mv.length}</i> : <kbd>{i + 1}</kbd>}</a>)}</nav>
       <dl><div><dt>Next player</dt><dd><kbd>↑</kbd><kbd>↓</kbd></dd></div><div><dt>Find a player</dt><dd><kbd>/</kbd></dd></div><div><dt>Ask Claude</dt><dd><kbd>C</kbd></dd></div><div><dt>Undo a swap</dt><dd><kbd>{mod}Z</kbd></dd></div></dl>
     </aside>
-    <main key={view}>{error && <p className="err" role="alert">{error}</p>}{view === 'week' ? <Week /> : view === 'pickups' ? <Pickups /> : <Players />}</main>
+    <main key={view}>{error && <p className="err" role="alert">{error}</p>}{view === 'week' ? <Week /> : view === 'pickups' ? <Pickups /> : <Players />}{picks.length > 0 && <Tray />}</main>
     <aside className="dock" aria-label="Details">
       <div className="tabs" role="tablist"><button role="tab" aria-selected={tab === 'player'} onClick={() => setTab('player')}>{w.players[sel.id]?.name ?? 'Player'}</button><button role="tab" aria-selected={tab === 'ask'} onClick={() => setTab('ask')}><Icon n="ask" size={18} />Claude{busy && <i className="spin tiny" />}</button></div>
       {tab === 'player' ? w.players[sel.id] && <div className="dock-body" key={sel.id}><PlayerSheet key={`${sel.id}${sel.vs ?? ''}`} id={sel.id} vs={sel.vs} /></div> : <Ask />}
     </aside>
-    {toast && !dialog && <div className="toast" role="status"><span>{toast}</span><button onClick={undo}>Undo</button></div>}
-    {dialog && <Sheet label={dialog.kind === 'slot' ? 'Change player' : dialog.kind === 'menu' ? 'League' : dialog.kind === 'connect' ? 'Connect a league' : 'Claude'} onClose={() => { waiting.current = ''; close(); }}>
-      {dialog.kind === 'connect' ? <div className="form"><h2>{w.source === 'demo' ? 'Connect your league' : 'Your leagues'}</h2>
+    {toast && !dialog && <div className={`toast ${picks.length ? 'above' : ''}`} role="status"><span>{toast}</span><button onClick={undo}>Undo</button></div>}
+    {dialog && <Sheet wide={dialog.kind === 'compare'} label={dialog.kind === 'compare' ? 'Compare players' : dialog.kind === 'slot' ? 'Change player' : dialog.kind === 'menu' ? 'League' : dialog.kind === 'connect' ? 'Connect a league' : 'Claude'} onClose={() => { waiting.current = ''; close(); }}>
+      {dialog.kind === 'compare' ? <Compare /> : dialog.kind === 'connect' ? <div className="form"><h2>{w.source === 'demo' ? 'Connect your league' : 'Your leagues'}</h2>
         {__ARTIFACT__ ? <><p>This copy runs inside Claude, which does not let pages load live data from Sleeper, so it can only show the sample team.</p><p>In the full app, you type your Sleeper username here and pick your league. There is no password or other setup.</p></>
           : <Connect name={saved('fm.user')} now={w.source === 'live' ? w.league.id : undefined} onLeague={(...a) => a[1].league_id === w.league.id ? close() : onLeague(...a)} onName={n => save('fm.user', n)} />}</div> : dialog.kind === 'slot' ? <SlotSheet i={dialog.i} /> : dialog.kind === 'claude' ? <ClaudeSheet brain={brain} onKey={(k, r) => { onKey(k, r); if (!waiting.current) close(); }} />
         : <div className="menu"><h2>{w.league.name}</h2><p className="hint">{sport.label}, week {w.week}, {w.league.scoringLabel} scoring. {w.source === 'demo' ? 'Made-up teams with real players and real numbers. ' : ''}{w.frozen ? 'Saved' : 'Updated'} {new Date(w.asOf).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.</p>
