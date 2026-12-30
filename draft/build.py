@@ -164,11 +164,12 @@ def main():
                 q = wk.get((yy, r.pid))
                 q = q[q.week <= last_week(yy)] if q is not None else None
                 f[f'y_val{h}'] = max(0., float((q.pts - repl[yy, r.pos]).sum())) if q is not None and len(q) else 0.
+                v = [None] * last_week(yy)
+                if q is not None:
+                    for i, x in zip(q.week, q.pts): v[int(i) - 1] = round(float(x), 1)
+                f[f'y_weeks{h or ""}'] = json.dumps(v)
                 if h == 0:
-                    v = [None] * last_week(y)
-                    if q is not None:
-                        for i, x in zip(q.week, q.pts): v[int(i) - 1] = round(float(x), 1)
-                    f['y_weeks'] = json.dumps(v); f['y_pts'] = sum(x or 0 for x in v); f['y_g'] = sum(x is not None for x in v)
+                    f['y_pts'] = sum(x or 0 for x in v); f['y_g'] = sum(x is not None for x in v)
             out.append(f)
     o = pd.DataFrame(out)
     o.to_parquet(D / 'picks.parquet')
