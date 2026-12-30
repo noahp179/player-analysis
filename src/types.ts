@@ -28,7 +28,7 @@ export interface Team {
 export interface World {
   sport: SportKey; season: string; week: number;
   source: 'live' | 'demo'; frozen?: boolean; asOf: number;
-  league: { id: string; name: string; slots: string[]; scoring: Stats; scoringLabel: string; lastWeek: number };
+  league: { id: string; name: string; slots: string[]; scoring: Stats; scoringLabel: string; lastWeek: number; stage?: string; finished?: string };
   me: number; opp?: number;
   teams: Team[];
   players: Record<string, Player>;

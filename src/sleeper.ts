@@ -1,6 +1,6 @@
 import type { Player, SportKey, Stats, Team, WeekLine, World } from './types';
 import { SPORTS, isBench } from './sports';
-import { mean, score } from './engine';
+import { mean, ord, score } from './engine';
 
 const V1 = 'https://api.sleeper.app/v1', V2 = 'https://api.sleeper.com';
 
@@ -180,6 +180,21 @@ export async function loadBase(sportKey: SportKey, scoring: Stats, lastWeek: num
 
 const scoringLabel = (s: Stats) => s.rec === 1 ? 'PPR' : s.rec === .5 ? 'Half PPR' : s.rec === 0 ? 'Standard' : 'Custom scoring';
 
+/** A bracket game. t1/t2 are the teams, w/l the result, r the round, p the place it decides. */
+export interface BracketGame { r: number; t1?: number | null; t2?: number | null; w?: number | null; l?: number | null; p?: number }
+/** What this week's playoff game is for, or how the season ended if the team has no game left. */
+export function playoffs(winners: BracketGame[], me: number, round: number, playing: boolean): { stage?: string; finished?: string } {
+  const mine = winners.filter(g => g.t1 === me || g.t2 === me);
+  if (!mine.length || round < 1) return {};
+  if (playing) {
+    const g = mine.find(x => x.r === round), last = Math.max(...winners.map(x => x.r));
+    if (!g) return {};
+    return { stage: g.p === 1 ? 'Championship' : g.p ? `${ord(g.p)} place game` : g.r === last - 1 ? 'Semifinal' : 'Playoffs' };
+  }
+  const end = mine.find(x => x.p && (x.w === me || x.l === me));
+  return end ? { finished: ord(end.w === me ? end.p! : end.p! + 1) } : {};
+}
+
 export async function loadLeague(sportKey: SportKey, league: RawLeague, userId: string, onStep: (s: string) => void): Promise<World> {
   onStep('Reading your league');
   const id = league.league_id;
@@ -215,9 +230,11 @@ export async function loadLeague(sportKey: SportKey, league: RawLeague, userId: 
     if (p) base.players[pid] = { id: pid, ...about(pid, p), games: 0, proj: 0, projSource: 'none', hist: [], future: [] };
   }));
   const mm = byRoster.get(mineR.roster_id)?.matchup_id;
+  const len = league.settings.playoff_round_type === 2 ? 2 : 1, round = start ? Math.floor((base.week - start) / len) + 1 : 0;
+  const bracket = round > 0 ? await get<BracketGame[]>(`${V1}/league/${id}/winners_bracket`).catch(() => []) ?? [] : [];
   return {
     sport: sportKey, season: base.season, week: base.week, source: 'live', asOf: Date.now(),
-    league: { id, name: league.name, slots, scoring: league.scoring_settings, scoringLabel: scoringLabel(league.scoring_settings), lastWeek },
+    league: { id, name: league.name, slots, scoring: league.scoring_settings, scoringLabel: scoringLabel(league.scoring_settings), lastWeek, ...playoffs(bracket, mineR.roster_id, round, mm != null) },
     me: mineR.roster_id, opp: mm == null ? undefined : match.find(x => x.matchup_id === mm && x.roster_id !== mineR.roster_id)?.roster_id,
     teams, players: base.players, allow: base.allow,
   };

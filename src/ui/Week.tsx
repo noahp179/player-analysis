@@ -7,7 +7,7 @@ import { useGame } from './game';
 import { Face, Icon, Meta, Pills, Tag, day, last, n1, pct, plus, short } from './bits';
 
 /** Win chance as a ball on a field: you are driving left to right. The outline is where the best lineup would put it. */
-function WinField({ now, best, football }: { now: number; best: number; football: boolean }) {
+function WinField({ now, best, football, stage }: { now: number; best: number; football: boolean; stage?: string }) {
   const at = (v: number) => `${8 + 84 * Math.min(.99, Math.max(.01, v))}%`, gap = best - now > .03;
   return <div className="win">
     <div className="winfield" role="img" aria-label={`${pct(now)} chance to win${gap ? `, ${pct(best)} with your best lineup` : ''}`}>
@@ -15,7 +15,7 @@ function WinField({ now, best, football }: { now: number; best: number; football
       {gap && <span className={`ball ghost ${football ? 'foot' : ''}`} style={{ left: at(best) }}><b>{pct(best)}</b></span>}
       <span className={`ball ${football ? 'foot' : ''}`} style={{ left: at(now) }}>{best - now > .1 || !gap ? <b>{pct(now)}</b> : null}</span>
     </div>
-    <p>{gap ? 'Chance to win now, and with your best lineup' : 'Chance to win'}</p>
+    <p>{stage && <b>{stage}. </b>}{gap ? 'Chance to win now, and with your best lineup' : 'Chance to win'}</p>
   </div>;
 }
 
@@ -46,10 +46,10 @@ export function Week() {
   return <>
     <section className="hero"><Art sport={sport.key} />
       <div className={`side ${now >= them || !opp ? 'ahead' : ''}`}><span>{me.name}</span><strong>{n1(now)}</strong></div>
-      {opp ? <><WinField now={wp} best={bp} football={sport.key === 'nfl'} /><div className={`side right ${them > now ? 'ahead' : ''}`}><span>{opp.name}</span><strong>{n1(them)}</strong></div></> : <p>No opponent this week</p>}
+      {opp ? <><WinField now={wp} best={bp} football={sport.key === 'nfl'} stage={w.league.stage} /><div className={`side right ${them > now ? 'ahead' : ''}`}><span>{opp.name}</span><strong>{n1(them)}</strong></div></> : <p>{w.league.finished ? `Your season is over. You finished ${w.league.finished}.` : 'No opponent this week'}</p>}
     </section>
     <div className="pane">
-      <section>{mv.length > 0 ? <>
+      <section>{w.league.finished ? <div className="done"><span><Icon n="check" size={24} /></span><div><h2>Nothing left to set</h2><p>You finished {w.league.finished} in {w.league.name}. Your team is still here to look over.</p></div></div> : mv.length > 0 ? <>
         <div className="head"><h2>{mv.length === 1 ? 'One swap to make' : `${mv.length} swaps to make`}</h2>{firsts.length > 0 && <span className="hint">First lock {day(next[0].date, true)}: {firsts.slice(0, 2).map(short).join(', ')}</span>}{mv.length > 1 && <button className="main small" onClick={g.applyAll}>Make all <b>{plus(top - now)}</b></button>}</div>
         <div className="swaps">{mv.map(m => <SwapCard key={m.in.id} w={w} m={m} />)}</div></>
         : <div className="done"><span><Icon n="check" size={24} /></span><div><h2>Your best lineup is set</h2><p>{n1(top)} projected points. Any more has to come from a pickup.</p></div>{!todo.length && <button className="small" onClick={() => g.go('pickups')}>See pickups</button>}</div>}

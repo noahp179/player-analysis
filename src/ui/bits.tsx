@@ -42,16 +42,16 @@ export function Face({ p, w, size = 48, cut }: { p: Player; w: World; size?: num
     {ok ? <img src={src} alt="" loading="lazy" onError={() => { broken.add(src); redo(x => x + 1); }} /> : <i>{p.pos === 'DEF' ? p.team : p.name.split(' ').map(x => x[0]).slice(0, 2).join('')}</i>}
   </span>;
 }
-export function Tag({ p }: { p: Player }) {
+export function Tag({ p, brief }: { p: Player; brief?: boolean }) {
   if (isOut(p)) return <span className="tag out">{p.injury}</span>;
-  if (p.injury) return <span className="tag maybe">{p.injury}</span>;
+  if (p.injury) return <span className="tag maybe" title={p.injury}>{brief ? p.injury[0] : p.injury}</span>;
   if (!p.games && p.status !== 'done') return <span className="tag out">No game</span>;
   if (p.status === 'live') return <span className="tag live">Playing</span>;
   if (p.status === 'done') return <span className="tag">Final</span>;
   return null;
 }
 export const game = (p: Player) => !p.games ? '' : p.games > 1 ? `${p.games} games` : `${p.home ? 'vs' : 'at'} ${p.opp}`;
-export const Meta = ({ p, lean, tight }: { p: Player; lean?: boolean; tight?: boolean }) => <span className={`meta ${lean ? 'lean' : ''}`}><b>{p.pos}</b> {[!lean && p.team, tight && p.injury ? '' : game(p) + ((!lean || !p.injury) && p.games === 1 && p.date ? ` ${day(p.date)}` : '')].filter(Boolean).join(' · ')} <Tag p={p} /></span>;
+export const Meta = ({ p, lean, tight }: { p: Player; lean?: boolean; tight?: boolean }) => <span className={`meta ${lean ? 'lean' : ''}`}><b>{p.pos}</b> {[!lean && p.team, tight && p.injury ? '' : game(p) + ((!lean || !p.injury) && p.games === 1 && p.date ? ` ${day(p.date)}` : '')].filter(Boolean).join(' · ')} <Tag p={p} brief={lean} /></span>;
 
 export const Reasons = ({ list }: { list: { for: boolean; text: string }[] }) => <ul className="reasons">{list.map((r, i) => <li key={i} className={r.for ? 'for' : 'against'}><i aria-label={r.for ? 'For' : 'Against'}>{r.for ? '+' : '−'}</i>{r.text}</li>)}</ul>;
 

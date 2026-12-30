@@ -91,7 +91,7 @@ function Main({ world, brain, error, onDemo, onLeague, refresh, leave, onKey }: 
   const w = useMemo<World>(() => ({ ...world, teams: world.teams.map(t => t.rosterId === world.me ? { ...t, starters: plan.map(x => x ?? '') } : t) }), [world, plan]);
   const me = w.teams.find(t => t.rosterId === w.me)!, opp = w.teams.find(t => t.rosterId === w.opp), theirs = opp?.starters ?? [];
   const best = useMemo(() => optimize(w, me.players.filter(p => !me.reserve.includes(p)), plan, risk), [w, risk]);
-  const mv = useMemo(() => moves(w, plan, best), [w, best]), todo = useMemo(() => moves(world, set, { slots: world.league.slots, ids: plan }), [world, plan]), ups = useMemo(() => pickups(world), [world]);
+  const mv = useMemo(() => w.league.finished ? [] : moves(w, plan, best), [w, best]), todo = useMemo(() => moves(world, set, { slots: world.league.slots, ids: plan }), [world, plan]), ups = useMemo(() => pickups(world), [world]);
   const go = (v: View) => { location.hash = v; setView(v); };
   const open = (d: DialogKey) => setDialog(d), close = () => setDialog(undefined);
   const first = mv[0], sel = picked && w.players[picked.id] ? picked : first ? { id: first.in.id, vs: first.out?.id } : { id: plan.find(Boolean) ?? me.players[0] };

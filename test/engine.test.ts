@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyMove, arrange, moves, optimize, pickups, score, total, trends, winProb } from '../src/engine';
-import { leagueId } from '../src/sleeper';
+import { leagueId, playoffs } from '../src/sleeper';
 import { SPORTS, eligible } from '../src/sports';
 import type { Player, World } from '../src/types';
 
@@ -97,5 +97,17 @@ describe('leagueId', () => {
     expect(leagueId(' 900000000000000001 ')).toBe('900000000000000001');
     expect(leagueId('@tester')).toBeUndefined();
     expect(leagueId('12345')).toBeUndefined();
+  });
+});
+
+describe('playoffs', () => {
+  const b = [{ r: 1, t1: 5, t2: 4, w: 4, l: 5 }, { r: 2, t1: 7, t2: 2, w: 2, l: 7 }, { r: 2, t1: 5, t2: 1, w: 1, l: 5, p: 5 }, { r: 3, t1: 9, t2: 2, p: 1 }, { r: 3, t1: 4, t2: 7, p: 3 }];
+  it('names the game being played, and the finish of a team that is done', () => {
+    expect(playoffs(b, 2, 3, true)).toEqual({ stage: 'Championship' });
+    expect(playoffs(b, 7, 3, true)).toEqual({ stage: '3rd place game' });
+    expect(playoffs(b, 2, 2, true)).toEqual({ stage: 'Semifinal' });
+    expect(playoffs(b, 1, 3, false)).toEqual({ finished: '5th' });
+    expect(playoffs(b, 5, 3, false)).toEqual({ finished: '6th' });
+    expect(playoffs(b, 8, 3, false)).toEqual({});
   });
 });
