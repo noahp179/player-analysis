@@ -1,0 +1,6 @@
+import { createRoot } from 'react-dom/client';
+import '@fontsource-variable/saira/wdth.css';
+import './style.css';
+import { App } from './ui/App';
+
+createRoot(document.getElementById('root')!).render(<App />);

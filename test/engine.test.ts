@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest';
+import { moves, optimize, pickups, score, total, trends, winProb } from '../src/engine';
+import { SPORTS, eligible } from '../src/sports';
+import type { Player, World } from '../src/types';
+
+const P = (id: string, pos: string, proj: number, x: Partial<Player> = {}): Player => ({ id, name: `Player ${id}`, pos, elig: [pos], team: 'AAA', opp: 'BBB', games: 1, status: 'pre', proj, projSource: 'sleeper', hist: [], future: [], ...x });
+const W = (players: Player[], slots: string[], mine: string[], starters: string[], theirs: string[] = []): World => ({
+  sport: 'nfl', season: '2026', week: 17, source: 'demo', asOf: 0, league: { id: 'x', name: 'x', slots, scoring: {}, scoringLabel: '', lastWeek: 17 }, me: 1, opp: 2,
+  teams: [{ rosterId: 1, name: 'A', players: mine, starters, reserve: [] }, { rosterId: 2, name: 'B', players: theirs, starters: theirs, reserve: [] }],
+  players: Object.fromEntries(players.map(p => [p.id, p])), allow: {},
+});
+const brute = (w: World, ids: string[]) => {
+  const go = (i: number, left: string[]): number => i === w.league.slots.length ? 0
+    : Math.max(go(i + 1, left), ...left.filter(id => eligible(SPORTS.nfl, w.league.slots[i], w.players[id].elig)).map(id => w.players[id].proj + go(i + 1, left.filter(x => x !== id))));
+  return go(0, ids);
+};
+
+describe('lineup', () => {
+  it('matches brute force on random rosters with overlapping flex slots', () => {
+    let s = 7; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
+    const pos = ['QB', 'RB', 'WR', 'TE'], slots = ['QB', 'RB', 'WR', 'REC_FLEX', 'FLEX', 'SUPER_FLEX'];
+    for (let t = 0; t < 150; t++) {
+      const ps = Array.from({ length: 9 }, (_, i) => P(String(i), pos[Math.floor(rnd() * 4)], Math.round(rnd() * 250) / 10 + .1));
+      const w = W(ps, slots, ps.map(p => p.id), []);
+      expect(total(w, optimize(w, ps.map(p => p.id), []).ids)).toBeCloseTo(brute(w, ps.map(p => p.id)), 6);
+    }
+  });
+  it('never moves a player whose game has started, in or out', () => {
+    const w = W([P('a', 'RB', 5, { status: 'live', actual: 1 }), P('b', 'RB', 20), P('c', 'RB', 30, { status: 'done', actual: 30 })], ['RB'], ['a', 'b', 'c'], ['a']);
+    expect(optimize(w, ['a', 'b', 'c'], ['a']).ids).toEqual(['a']);
+  });
+  it('benches ruled-out players and explains the swap', () => {
+    const w = W([P('a', 'WR', 18, { injury: 'Out' }), P('b', 'WR', 6)], ['WR'], ['a', 'b'], ['a']);
+    const m = moves(w, ['a'], optimize(w, ['a', 'b'], ['a']));
+    expect(m).toHaveLength(1); expect(m[0].out?.id).toBe('a'); expect(m[0].gain).toBe(6); expect(m[0].odds).toBeUndefined();
+  });
+  it('holds the later game in the flex spot', () => {
+    const w = W([P('a', 'RB', 15, { date: '2027-01-04' }), P('b', 'RB', 10, { date: '2026-12-31' })], ['RB', 'FLEX'], ['a', 'b'], []);
+    expect(optimize(w, ['a', 'b'], []).ids).toEqual(['b', 'a']);
+  });
+  it('move gains add up to the change in total', () => {
+    const w = W([P('a', 'RB', 5), P('b', 'WR', 7), P('c', 'RB', 12), P('d', 'WR', 9)], ['RB', 'FLEX'], ['a', 'b', 'c', 'd'], ['a', 'b']);
+    const best = optimize(w, ['a', 'b', 'c', 'd'], ['a', 'b']);
+    expect(moves(w, ['a', 'b'], best).reduce((t, m) => t + m.gain, 0)).toBeCloseTo(total(w, best.ids) - 12);
+  });
+});
+
+it('ranks pickups by points added to the lineup and never offers rostered players', () => {
+  const w = W([P('a', 'QB', 20), P('b', 'DEF', 4), P('c', 'QB', 21), P('d', 'DEF', 11), P('e', 'DEF', 15)], ['QB', 'DEF'], ['a', 'b'], ['a', 'b'], ['e']);
+  const u = pickups(w);
+  expect(u.map(x => x.player.id)).toEqual(['d', 'c']); expect(u[0].now).toBe(7); expect(u[0].startsFor?.id).toBe('b');
+});
+it('win chance is symmetric', () => {
+  const w = W([P('a', 'QB', 20), P('b', 'QB', 15)], ['QB'], ['a'], ['a'], ['b']);
+  expect(winProb(w, ['a'], ['b']) + winProb(w, ['b'], ['a'])).toBeCloseTo(1); expect(winProb(w, ['a'], ['b'])).toBeGreaterThan(.5);
+});
+it('scores any stat line from league settings', () => expect(score({ rec: 5, rec_yd: 80, bonus_rec_te: 5 }, { rec: 1, rec_yd: .1, bonus_rec_te: .5, pass_td: 4 })).toBe(15.5));
+it('counts a missing stat as zero in trends', () => {
+  const p = P('a', 'QB', 20, { hist: [1, 2, 3, 4].map(w => ({ w, pts: 10, games: 1, opp: 'B', s: (w === 4 ? { gp: 1, pass_td: 2 } : { gp: 1 }) as Record<string, number> })) });
+  expect(trends(SPORTS.nfl, p).find(t => t.label === 'Passing TDs')!.season).toBe(.5);
+});

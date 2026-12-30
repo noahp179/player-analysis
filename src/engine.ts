@@ -1,0 +1,213 @@
+import type { Player, Stats, World } from './types';
+import { SPORTS, accepts, eligible, posName, type Sport } from './sports';
+
+export type Risk = 'safe' | 'balanced' | 'upside';
+
+export const score = (stats: Stats | undefined, scoring: Stats): number => {
+  if (!stats) return 0;
+  let t = 0;
+  for (const k in scoring) if (stats[k]) t += stats[k] * scoring[k];
+  return Math.round(t * 100) / 100;
+};
+
+export const mean = (a: number[]) => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
+const sdOf = (a: number[]) => { const u = mean(a); return Math.sqrt(mean(a.map(v => (v - u) ** 2))); };
+export const cdf = (z: number) => {
+  const t = 1 / (1 + .2316419 * Math.abs(z)), d = .3989423 * Math.exp(-z * z / 2);
+  const p = d * t * (.3193815 + t * (-.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
+  return z > 0 ? 1 - p : p;
+};
+
+const RULED_OUT = /^(out|ir|pup|sus|suspended|na|cov|dnr|doubtful)$/i;
+export const isOut = (p: Player) => !!p.injury && RULED_OUT.test(p.injury);
+export const locked = (p?: Player) => !!p && (p.status === 'live' || p.status === 'done');
+
+/** Points we expect from here: final score when done, banked points plus half the projection mid-game. */
+export const expected = (p?: Player): number => {
+  if (!p) return 0;
+  if (p.status === 'done') return p.actual ?? 0;
+  if (p.status === 'live') return (p.actual ?? 0) + p.proj / 2;
+  return isOut(p) ? 0 : p.proj;
+};
+
+/** Half position-level spread, half the player's own week-to-week spread. */
+export const spread = (sport: Sport, p?: Player): number => {
+  if (!p || p.status === 'done' || expected(p) <= 0) return 0;
+  const base = sport.spread(p.pos, p.proj);
+  const own = p.hist.length >= 5 ? sdOf(p.hist.map(h => h.pts)) : base;
+  return Math.sqrt((base ** 2 + own ** 2) / 2) * (p.status === 'live' ? .7 : 1);
+};
+/** 20th and 80th percentile outcomes. */
+export const range = (sport: Sport, p: Player) => {
+  const e = expected(p), s = spread(sport, p) * .84;
+  return { floor: Math.max(0, e - s), mid: e, ceil: e + s };
+};
+
+export const rankValue = (sport: Sport, p: Player, risk: Risk) => {
+  const e = expected(p);
+  if (e <= 0) return e;
+  const excess = spread(sport, p) - sport.spread(p.pos, p.proj);
+  return e + (risk === 'upside' ? .6 : risk === 'safe' ? -.6 : 0) * excess;
+};
+
+export interface Lineup { slots: string[]; ids: (string | null)[] }
+
+/**
+ * Best legal lineup. Player values do not depend on the slot, so this is a transversal matroid:
+ * adding players from best to worst, re-seating others when needed, gives the true optimum.
+ */
+export function optimize(w: World, pool: string[], current: (string | null)[], risk: Risk = 'balanced'): Lineup {
+  const sport = SPORTS[w.sport], slots = w.league.slots;
+  const seat: (string | null)[] = slots.map((_, i) => { const c = current[i]; return c && locked(w.players[c]) ? c : null; });
+  const fixed = seat.map(Boolean);
+  const used = new Set(seat.filter(Boolean));
+  const cands = pool.filter(id => w.players[id] && !used.has(id) && !locked(w.players[id]))
+    .map(id => ({ id, v: rankValue(sport, w.players[id], risk) }))
+    .filter(c => c.v > 0).sort((a, b) => b.v - a.v);
+  // Try narrow slots before flexible ones.
+  const order = slots.map((_, i) => i).sort((a, b) => accepts(sport, slots[a]).length - accepts(sport, slots[b]).length);
+  const place = (id: string, seen: Set<number>): boolean => {
+    for (const i of order) {
+      if (fixed[i] || seen.has(i) || !eligible(sport, slots[i], w.players[id].elig)) continue;
+      seen.add(i);
+      const holder = seat[i];
+      if (!holder || place(holder, seen)) { seat[i] = id; return true; }
+    }
+    return false;
+  };
+  for (const c of cands) place(c.id, new Set());
+  // Keep the latest kickoff in the most flexible slot, so late news still leaves options.
+  for (const i of order) for (const j of order) {
+    const a = seat[i], b = seat[j];
+    if (!a || !b || fixed[i] || fixed[j] || accepts(sport, slots[j]).length <= accepts(sport, slots[i]).length) continue;
+    if ((w.players[a].date ?? '') > (w.players[b].date ?? '') && eligible(sport, slots[j], w.players[a].elig) && eligible(sport, slots[i], w.players[b].elig)) {
+      seat[i] = b; seat[j] = a;
+    }
+  }
+  return { slots, ids: seat };
+}
+
+export const total = (w: World, ids: (string | null)[]) => ids.reduce((t, id) => t + (id ? expected(w.players[id]) : 0), 0);
+export const winProb = (w: World, mine: (string | null)[], theirs: (string | null)[]) => {
+  const sport = SPORTS[w.sport];
+  const v = [...mine, ...theirs].reduce((t, id) => t + (id ? spread(sport, w.players[id]) ** 2 : 0), 0);
+  const d = total(w, mine) - total(w, theirs);
+  return v ? cdf(d / Math.sqrt(v)) : d > 0 ? 1 : d < 0 ? 0 : .5;
+};
+/** Chance a outscores b. */
+export const beats = (w: World, a: Player, b?: Player) => {
+  if (!b) return 1;
+  const sport = SPORTS[w.sport], v = spread(sport, a) ** 2 + spread(sport, b) ** 2;
+  return v ? cdf((expected(a) - expected(b)) / Math.sqrt(v)) : expected(a) > expected(b) ? 1 : 0;
+};
+
+/** odds is undefined when the other player is out or idle: there is nothing to compare. */
+export interface Move { slot: string; in: Player; out?: Player; gain: number; odds?: number }
+export function moves(w: World, current: (string | null)[], best: Lineup): Move[] {
+  const sport = SPORTS[w.sport];
+  const now = new Set(current.filter(Boolean)), next = new Set(best.ids.filter(Boolean));
+  const outs = [...now].filter(id => !next.has(id)).map(id => w.players[id!]).filter(Boolean);
+  const res: Move[] = [];
+  const left = best.ids.map((id, i) => ({ id, i })).filter(x => x.id && !now.has(x.id))
+    .sort((a, b) => expected(w.players[b.id!]) - expected(w.players[a.id!]));
+  const take = (fits: (o: Player, p: Player, slot: string) => boolean) => {
+    for (const x of [...left]) {
+      const p = w.players[x.id!], slot = best.slots[x.i];
+      const out = outs.filter(o => expected(o) <= expected(p) && fits(o, p, slot)).sort((a, b) => expected(a) - expected(b))[0];
+      if (!out) continue;
+      outs.splice(outs.indexOf(out), 1); left.splice(left.indexOf(x), 1);
+      res.push({ slot, in: p, out, gain: expected(p) - expected(out), odds: expected(out) > 0 ? beats(w, p, out) : undefined });
+    }
+  };
+  // Fairest comparison first: same position, then same slot, then whoever makes way.
+  take((o, p) => o.elig.some(e => p.elig.includes(e)));
+  take((o, _, slot) => eligible(sport, slot, o.elig));
+  if (outs.length >= left.length) take(() => true);
+  for (const { id, i } of left) { const p = w.players[id!]; res.push({ slot: best.slots[i], in: p, gain: expected(p) }); }
+  return res.sort((a, b) => b.gain - a.gain);
+}
+
+export const restAvg = (p: Player) => mean(p.future.map(f => f.pts));
+export interface Pickup {
+  player: Player; drop?: Player;
+  /** Points added to this week's best lineup. */
+  now: number;
+  /** Average weekly points added over the remaining weeks we have projections for. */
+  later: number;
+  startsFor?: Player; score: number;
+}
+export function pickups(w: World, limit = 40): Pickup[] {
+  const my = w.teams.find(t => t.rosterId === w.me)!;
+  const taken = new Set(w.teams.flatMap(t => t.players));
+  const roster = my.players.filter(id => w.players[id]);
+  const active = roster.filter(id => !my.reserve.includes(id));
+  const base = optimize(w, active, my.starters), baseTotal = total(w, base.ids);
+  const starters = new Set(base.ids);
+  const worth = (p: Player) => Math.max(expected(p), restAvg(p));
+  const bench = active.filter(id => !starters.has(id) && !locked(w.players[id])).map(id => w.players[id]).sort((a, b) => worth(a) - worth(b));
+  const slotsAt = (f: (p: Player) => number) => {
+    const alt: World = { ...w, players: Object.fromEntries(Object.entries(w.players).map(([k, p]) => [k, { ...p, status: 'pre' as const, proj: f(p) }])) };
+    return alt;
+  };
+  const hasLater = Object.values(w.players).some(p => p.future.length);
+  const later = hasLater ? slotsAt(restAvg) : undefined;
+  const laterBase = later ? total(later, optimize(later, active, []).ids) : 0;
+  const free = Object.values(w.players).filter(p => !taken.has(p.id) && !locked(p) && worth(p) > 0 && !isOut(p))
+    .sort((a, b) => worth(b) - worth(a));
+  // Best few at every position is enough: a worse player at the same position can never add more.
+  const seen: Record<string, number> = {};
+  const short = free.filter(p => (seen[p.pos] = (seen[p.pos] ?? 0) + 1) <= 12);
+  return short.map(player => {
+    const drop = bench[0];
+    const pool = active.filter(id => id !== drop?.id).concat(player.id);
+    const best = optimize(w, pool, my.starters);
+    const now = Math.max(0, total(w, best.ids) - baseTotal);
+    const out = now > 0 ? base.ids.find(id => id && !best.ids.includes(id)) : undefined;
+    const lat = later ? Math.max(0, total(later, optimize(later, pool, []).ids) - laterBase) : 0;
+    const depth = Math.max(0, worth(player) - (drop ? worth(drop) : 0));
+    return { player, drop, now, later: lat, startsFor: out ? w.players[out] : undefined, score: now * 3 + lat * 2 + depth * .02 };
+  }).filter(x => x.score > 0).sort((a, b) => b.score - a.score).slice(0, limit);
+}
+
+export interface Trend { label: string; unit?: string; season: number; recent: number; change: number; good: boolean; series: { w: number; v: number }[] }
+export function trends(sport: Sport, p: Player): Trend[] {
+  return sport.metrics(p.pos).map(mt => {
+    const series = p.hist.map(h => ({ w: h.w, v: mt.get(h.s) })).filter((x): x is { w: number; v: number } => x.v != null);
+    const season = mean(series.map(x => x.v)), recent = mean(series.slice(-3).map(x => x.v));
+    const change = season ? (recent - season) / Math.abs(season) : 0;
+    return { label: mt.label, unit: mt.unit, season, recent, change, good: mt.lowerIsBetter ? change < 0 : change > 0, series };
+  }).filter(t => t.series.length);
+}
+
+export interface Reason { for: boolean; text: string }
+const f1 = (n: number) => n.toFixed(1);
+export const ord = (n: number) => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
+export const matchup = (w: World, p: Player) => p.opp ? w.allow[`${p.opp}|${p.pos}`] : undefined;
+
+/** Evidence for starting `a`, over `b` when given. Points against it are kept and flagged. */
+export function reasons(w: World, a: Player, b?: Player): Reason[] {
+  const sport = SPORTS[w.sport], out: Reason[] = [];
+  const last = (p: Player) => mean(p.hist.slice(-3).map(h => h.pts)), season = (p: Player) => mean(p.hist.map(h => h.pts));
+  if (b && isOut(b)) out.push({ for: true, text: `${b.name} is listed ${b.injury}${b.injuryPart ? ` (${b.injuryPart.toLowerCase()})` : ''} and should not be in your lineup.` });
+  else if (b && !b.games) out.push({ for: true, text: `${b.name} has no game this week.` });
+  if (b && expected(b) > 0) {
+    const d = expected(a) - expected(b);
+    out.push({ for: d >= 0, text: `Projected for ${f1(expected(a))} against ${f1(expected(b))} under your scoring.` });
+    const ra = range(sport, a), rb = range(sport, b);
+    if (Math.abs(ra.floor - rb.floor) >= 1) out.push({ for: ra.floor > rb.floor, text: `${ra.floor > rb.floor ? 'Safer' : 'Riskier'} floor: ${f1(ra.floor)} against ${f1(rb.floor)} in a bad week.` });
+  } else out.push({ for: true, text: `Projected for ${f1(expected(a))} points under your scoring.` });
+  if (a.hist.length >= 4) {
+    const d = last(a) - season(a);
+    if (Math.abs(d) >= Math.max(1.5, season(a) * .15)) out.push({ for: d > 0, text: `${d > 0 ? 'Running hot' : 'Cooling off'}: ${f1(last(a))} a week over the last three, ${f1(season(a))} on the season.` });
+  }
+  const mu = matchup(w, a);
+  if (mu) {
+    const third = mu.of / 3;
+    if (mu.rank <= third) out.push({ for: true, text: `${a.opp} allow the ${mu.rank === 1 ? '' : ord(mu.rank) + ' '}most points to ${posName(sport, a.pos)}, ${f1(mu.avg)} a game.` });
+    else if (mu.rank > 2 * third) { const r = mu.of - mu.rank + 1; out.push({ for: false, text: `${a.opp} allow the ${r === 1 ? '' : ord(r) + ' '}fewest points to ${posName(sport, a.pos)}, ${f1(mu.avg)} a game.` }); }
+  }
+  const use = trends(sport, a).slice(0, 3).filter(t => Math.abs(t.change) >= .2 && t.season > 1).sort((x, y) => Math.abs(y.change) - Math.abs(x.change))[0];
+  if (use) out.push({ for: use.good, text: `${use.label} ${use.change > 0 ? 'up' : 'down'} to ${use.unit === '%' ? Math.round(use.recent) + '%' : f1(use.recent)} over the last three, from ${use.unit === '%' ? Math.round(use.season) + '%' : f1(use.season)}.` });
+  if (a.injury && !isOut(a)) out.push({ for: false, text: `Listed ${a.injury}${a.injuryPart ? ` (${a.injuryPart.toLowerCase()})` : ''}. Check again before kickoff.` });
+  return out;
+}
