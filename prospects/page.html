@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2027 rookie projections</title>
+<meta name="claude:search" content="Year-by-year PPR fantasy football projections for 49 college players who could enter the 2027 NFL draft, for dynasty and keeper leagues. Pick a player to see five seasons with a likely range, chances of becoming a starter and similar past prospects. Filter by position, switch between one-quarterback and superflex, and read how the model did on past rookie classes.">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffe9e2,#1c1512);--deep:light-dark(#fbd5c9,#2a1f1a);--ink:light-dark(#1a1817,#f6ebe6);--mute:light-dark(#5f504a,#bfaca3);--line:light-dark(#e0b8aa,#4a3830);--teal:light-dark(#007f9c,#2fa3ae);--red:light-dark(#990f3d,#e0567f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Libre Franklin",Arial,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}.in{max-width:1180px;margin:auto}.deep{background:var(--deep)}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;font-weight:800;margin:0 0 12px;max-width:20ch;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.12;font-weight:800;margin:0 0 10px;max-width:26ch;text-wrap:balance}
+h3{font-size:22px;line-height:1.15;margin:0}p{max-width:66ch;margin:0 0 14px}.mute{color:var(--mute);font-size:14px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 10px}
+button{font:inherit;color:inherit;cursor:pointer}
+.ctl button{min-height:44px;padding:0 14px;border:1.5px solid var(--ink);background:none;border-radius:4px;font-weight:600}
+.ctl button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.ctl i{width:10px}button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,52px);align-items:start}
+.card{position:sticky;top:12px}
+@media(max-width:820px){.main{grid-template-columns:minmax(0,1fr)}.card{position:static;order:-1}}
+.row{display:grid;grid-template-columns:26px minmax(0,1fr) 44px;gap:2px 8px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:9px 6px;align-items:center}
+.row[aria-pressed=true]{background:var(--deep)}.deep .row[aria-pressed=true]{background:var(--bg)}
+.row b{display:block}.row small{font-size:13px;color:var(--mute)}.row .n{font-weight:800;text-align:right;font-variant-numeric:tabular-nums}
+.bar{height:7px;grid-column:2;border-radius:0 4px 4px 0;background:var(--teal);min-width:2px}
+.odds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0}.odds b{display:block;font-size:30px;line-height:1.1;font-weight:800}
+svg{display:block;width:100%}svg text{fill:var(--ink);font:600 13px "Libre Franklin",Arial,sans-serif}svg text{paint-order:stroke;stroke:var(--deep);stroke-width:4px;stroke-linejoin:round}svg .m{fill:var(--mute);font-weight:400}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:clamp(24px,4vw,56px);margin-top:22px}
+.cmp{display:grid;grid-template-columns:112px minmax(0,1fr) 44px;gap:5px 10px;align-items:center;margin:0 0 16px;font-size:15px}
+.cmp div{height:16px;border-radius:0 4px 4px 0}.cmp span:nth-child(3n){font-weight:800;text-align:right}
+ul{padding-left:20px;margin:0;max-width:70ch}li{margin-bottom:9px}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:8px 8px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
+a{color:inherit}.key{display:flex;gap:18px;font-size:14px;flex-wrap:wrap;margin-bottom:8px}.key i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px}
+#tip{min-height:21px}
+@media(max-width:600px){table{font-size:14px}}
+</style></head><body>
+<header class="band deep"><div class="in">
+<h1>Baugh, Smith and Becker stand clear of the 2027 rookies</h1>
+<p>Projected PPR points for the first five NFL seasons of 49 college players who could enter the 2027 draft. Tap a name for the player's years, odds and closest past matches.</p>
+<div class="ctl" id="pos" role="group" aria-label="Position"></div>
+<div class="ctl" id="fmt" role="group" aria-label="League type" style="margin-top:0"></div>
+<div class="main"><div><div id="list"></div><div class="ctl"><button id="more"></button></div>
+<p class="mute">The number is five-year value: total points above the best player you could normally pick up free in a 12-team league. Treat close numbers as a tie.</p></div>
+<div class="card" id="card" aria-live="polite"></div></div>
+</div></header>
+<section class="band"><div class="in">
+<h2>The odds held up. The ranking only tied the experts.</h2>
+<p>Settings were chosen on the 2011 to 2016 classes. The model then projected each class from 2017 to 2024 using only earlier classes and seasons already played, so it never saw the answers.</p>
+<div class="two"><div><h3>When it gave odds, they came true</h3><p class="mute">Chance of at least one starter season in five years. 717 prospects from the 2017 to 2022 classes.</p>
+<div class="key"><span><i style="background:var(--teal)"></i>Model said</span><span><i style="background:var(--red)"></i>Happened</span></div><div id="cal"></div>
+<p class="mute">It runs a little low on good prospects, so read the top names' numbers as cautious. The top two groups hold only 44 players.</p></div>
+<div><h3>Picking players, it is about even with ESPN's board</h3><p class="mute">Share of the best possible value you would get from the first 12 rookies taken, 2017 to 2024 classes.</p><div id="cap"></div>
+<p class="mute">Its edge over ESPN's board is not proven: it won in 4 of 8 classes, and the plausible range runs from 5 points worse to 15 points better. Ranking players within a position is also a tie. College stats alone are clearly worse.</p></div></div>
+</div></section>
+<section class="band deep"><div class="in"><h2>What it said before, and what happened</h2>
+<p>First, the player it valued most in each past class. Below them, the three biggest misses among its top three names per class. PPR points per season, scaled to 17 games.</p>
+<table><thead><tr><th>Player</th><th class="r">Projected<br>per year</th><th class="r">Actual<br>per year</th></tr></thead><tbody id="past"></tbody></table>
+<p class="mute" style="margin-top:12px">Averages cover the first five seasons, or the seasons played so far for 2023 and 2024. Star seasons beat the projection because it is an average of good and bad outcomes.</p>
+</div></section>
+<section class="band"><div class="in two" style="margin-top:0"><div><h2>How the grade works</h2><ul>
+<li>It starts from the player's place on ESPN's scouting board, overall and at the position.</li>
+<li>It then adjusts for college production: share of the team's receiving yards, rushing and receiving yards per game, passing efficiency, quarterback rushing, how early the breakout season came, weight and conference.</li>
+<li>It finds the 40 past prospects at the position with the closest grade. What they did in each NFL year becomes the projection, the range and the odds.</li>
+<li>I also tried the wording of ESPN's scouting reports. It added nothing beyond the scouts' ranking. Their 1 to 5 trait grades helped slightly on the tuning classes, but 2027 players do not have them.</li>
+<li>A second version swaps in NFL draft position, for use after the April draft. It also only tied draft position by itself.</li></ul></div>
+<div><h2>What could make this wrong</h2><ul>
+<li>ESPN's 2027 board is a December one. The test used final pre-draft boards, which are better informed, so expect these projections to be less accurate than the test shows.</li>
+<li>Landing spot, draft position and combine results are unknown until spring.</li>
+<li>Some of these players may stay in school. Names marked “declared” had said they are entering as of December 30, 2026.</li>
+<li>Names marked “estimated spot” are outside ESPN's top 100. I placed them after it, in Draft Sharks' order.</li>
+<li>Ages were missing for too many players to use.</li>
+<li>Superflex values use the same projections with a lower bar for quarterbacks. That setting was not backtested.</li></ul></div></div>
+<div class="in"><p class="mute" style="margin-top:22px">Starter season means roughly a top 12 QB, top 24 RB, top 24 WR or top 12 TE. Sources: ESPN draft boards, college and NFL statistics; Sleeper season scoring; <a href="https://www.draftsharks.com/article/2027-superflex-rookie-rankings">Draft Sharks 2027 rankings</a>; declarations from <a href="https://deepfieldsports.com/declarations">Deepfield</a>, <a href="https://www.profootballnetwork.com/nfl-draft-hq/draft-declarations">Pro Football Network</a> and <a href="https://sports.yahoo.com/nfl/articles/nfl-draft-early-entrant-tracker-192830728.html">Yahoo</a>.</p></div></section>
+<script>{
+const D=/*DATA*/,PAST=/*PAST*/;
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const LINE={QB:[280,'top 12 QB'],RB:[178,'top 24 RB'],WR:[208,'top 24 WR'],TE:[150,'top 12 TE']};
+let pos='All',sf=false,all=false,sel=D[0].n;
+const val=p=>sf?p.sf:p.v;
+function btns(id,opts,cur,on){$(id).innerHTML=opts.map(([k,l])=>`<button aria-pressed="${k===cur}" data-k="${k}">${l}</button>`).join('');$(id).querySelectorAll('button').forEach(b=>b.onclick=()=>on(b.dataset.k))}
+function draw(){
+ btns('pos',[['All','All'],['QB','QB'],['RB','RB'],['WR','WR'],['TE','TE']],pos,k=>{pos=k;all=false;const f=rows()[0];sel=f.n;draw()});
+ btns('fmt',[['1','One quarterback'],['2','Superflex']],sf?'2':'1',k=>{sf=k==='2';draw()});
+ const R=rows(),mx=Math.max(...D.map(val));
+ $('list').innerHTML=R.slice(0,all?99:12).map((p,i)=>`<button class="row" aria-pressed="${p.n===sel}" data-n="${esc(p.n)}"><span class="mute">${i+1}</span><span><b>${esc(p.n)}</b><small>${p.p}, ${esc(p.s)}${p.d?', declared':''}${p.rk?'':', estimated spot'}</small></span><span class="n">${val(p)}</span><span class="bar" style="width:${Math.max(1,val(p)/mx*100)}%"></span></button>`).join('');
+ $('list').querySelectorAll('button').forEach(b=>b.onclick=()=>{sel=b.dataset.n;draw();if(innerWidth<=820)$('card').scrollIntoView({block:'start'})});
+ $('more').hidden=R.length<=12;$('more').textContent=all?'Show the top 12':`Show all ${R.length}`;$('more').onclick=()=>{all=!all;draw()};
+ card();
+}
+const rows=()=>D.filter(p=>pos==='All'||p.p===pos).sort((a,b)=>val(b)-val(a));
+function card(){
+ const p=D.find(x=>x.n===sel),[ln,lt]=LINE[p.p];
+ $('card').innerHTML=`<h3>${esc(p.n)}</h3><p class="mute" style="margin:4px 0 8px">${p.p}, ${esc(p.s)}. ${p.rk?`No. ${p.rk} on ESPN's 2027 board`:'Outside ESPN\'s top 100, estimated spot'}. Grade ${p.g}: better than ${p.g}% of past ${p.p} prospects.</p><svg id="ch" height="270" role="img" aria-label="Projected PPR points by season: ${p.m.map((v,i)=>`year ${i+1} ${v}, likely ${p.lo[i]} to ${p.hi[i]}`).join('; ')}"></svg><p class="mute" id="tip">Shaded: the middle 60% of outcomes. Tap a year for details.</p>
+ <div class="odds"><div><b>${p.ev}%</b>has a starter season</div><div><b>${p.two}%</b>has two or more</div><div><b>${p.bu}%</b>never gets close</div></div>
+ ${p.t?`<p>${esc(p.t)}</p>`:''}<p style="margin-bottom:4px"><b>Closest past profiles</b>, PPR points by season</p><table><tbody>${p.c.map(c=>`<tr><td>${esc(c[0])}, ${c[1]}</td><td class="r">${c[2].map(v=>v??'–').join(', ')}</td></tr>`).join('')}</tbody></table>`;
+ chart(p,ln,lt)}
+function chart(p,ln,lt){
+ const s=$('ch'),W=s.clientWidth||340,H=270,L=34,R=14,T=16,B=28,mx=Math.max(330,...p.hi)*1.02,x=i=>L+26+(W-L-R-52)*i/4,y=v=>H-B-(H-T-B)*v/mx;
+ const pts=a=>a.map((v,i)=>`${x(i)},${y(v)}`);
+ s.innerHTML=[0,100,200,300].map(v=>`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text class="m" x="${L-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`).join('')
+ +`<polygon points="${pts(p.hi).concat(pts(p.lo).reverse()).join(' ')}" fill="var(--teal)" opacity=".22"/><line x1="${L}" x2="${W-R}" y1="${y(ln)}" y2="${y(ln)}" stroke="var(--red)" stroke-width="2" stroke-dasharray="5 4"/><text x="${W-R}" y="${y(ln)-6}" text-anchor="end">${lt}: ${ln}</text><polyline points="${pts(p.m).join(' ')}" fill="none" stroke="var(--teal)" stroke-width="2.5"/>`
+ +p.m.map((v,i)=>`<circle cx="${x(i)}" cy="${y(v)}" r="5" fill="var(--teal)" stroke="var(--deep)" stroke-width="2"/><text x="${x(i)}" y="${y(v)+21}" text-anchor="middle">${v}</text><text class="m" x="${x(i)}" y="${H-8}" text-anchor="middle">${W<420?'Yr':'Year'} ${i+1}</text><rect data-i="${i}" x="${x(i)-(W-L-R)/10}" y="0" width="${(W-L-R)/5}" height="${H}" fill="transparent"/>`).join('');
+ s.querySelectorAll('rect').forEach(r=>{const f=()=>{const i=+r.dataset.i;$('tip').textContent=`Year ${i+1}: ${p.m[i]} points on average, likely ${p.lo[i]} to ${p.hi[i]}, ${p.pr[i]}% chance of a ${lt} season.`};r.onmouseenter=f;r.onclick=f})}
+$('cal').innerHTML=[['Under 10%',4,5],['10 to 25%',15,15],['25 to 45%',34,48],['45 to 65%',54,65],['Over 65%',77,92]].map(([l,a,b])=>`<div class="cmp"><span>${l}</span><div style="width:${a}%;background:var(--teal)"></div><span>${a}%</span><span></span><div style="width:${b}%;background:var(--red)"></div><span>${b}%</span></div>`).join('');
+$('cap').innerHTML='<div class="cmp" style="grid-template-columns:150px minmax(0,1fr) 44px">'+[['This model',62,1],['NFL draft order',58],["ESPN's board",56],['College stats only',42]].map(([l,v,m])=>`<span>${l}</span><div style="width:${v}%;background:var(${m?'--teal':'--mute'})"></div><span>${v}%</span>`).join('')+'</div>';
+$('past').innerHTML=PAST.map((p,i)=>`${i===8?'<tr><th colspan="3" style="padding-top:20px">Biggest misses</th></tr>':''}<tr><td><b>${esc(p.n)}</b><br><span class="mute">${p.p}, ${p.y}</span></td><td class="r">${p.a}</td><td class="r"><b>${p.b}</b></td></tr>`).join('');
+draw();let w=innerWidth;addEventListener('resize',()=>{if(innerWidth!==w){w=innerWidth;card()}});
+}</script></body></html>
