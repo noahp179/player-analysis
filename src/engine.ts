@@ -171,7 +171,7 @@ export interface Pickup {
   later: number;
   startsFor?: Player; score: number;
 }
-export function pickups(w: World, limit = 40): Pickup[] {
+export function pickups(w: World, limit = 120): Pickup[] {
   const my = w.teams.find(t => t.rosterId === w.me)!;
   const taken = new Set(w.teams.flatMap(t => t.players));
   const roster = my.players.filter(id => w.players[id]);

@@ -88,6 +88,18 @@ export const SPORTS: Record<SportKey, Sport> = {
 export const accepts = (sport: Sport, slot: string): string[] => sport.slots[slot] ?? [slot];
 export const slotName = (sport: Sport, slot: string) => sport.slotLabel[slot] ?? slot.replace(/_FLEX$/, '');
 export const eligible = (sport: Sport, slot: string, elig: string[]) => { const a = accepts(sport, slot); return elig.some(e => a.includes(e)); };
+export interface PosFilter { value: string; label: string; tip?: string; test: (p: { pos: string; elig: string[] }) => boolean }
+/** Position filters for a league: every position, plus the flex spots it really uses, each placed after the last position it takes. */
+export function posFilters(sport: Sport, leagueSlots: string[]): PosFilter[] {
+  const out: PosFilter[] = sport.positions.map(p => ({ value: p, label: p, test: x => x.pos === p }));
+  for (const slot of new Set(leagueSlots)) {
+    const takes = accepts(sport, slot).filter(p => sport.positions.includes(p));
+    if (takes.length < 2 || takes.length === sport.positions.length) continue;
+    const at = Math.max(...takes.map(p => out.findIndex(f => f.value === p)));
+    out.splice(at + 1, 0, { value: `slot:${slot}`, label: slotName(sport, slot), tip: takes.join(', '), test: x => eligible(sport, slot, x.elig) });
+  }
+  return out;
+}
 const PLURAL: Record<string, string> = { DEF: 'defenses', K: 'kickers', G: 'goalies', GK: 'keepers', D: 'defenders', M: 'midfielders' };
 /** Position as a word in a sentence. */
 export const posName = (sport: Sport, pos: string) => (sport.key === 'mlb' || sport.key === 'nba' ? undefined : PLURAL[pos]) ?? `${pos}s`;

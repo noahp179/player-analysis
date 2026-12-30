@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyMove, arrange, moves, optimize, pickups, score, total, trends, winProb } from '../src/engine';
 import { leagueId, playoffs } from '../src/sleeper';
-import { SPORTS, eligible } from '../src/sports';
+import { SPORTS, eligible, posFilters } from '../src/sports';
 import type { Player, World } from '../src/types';
 
 const P = (id: string, pos: string, proj: number, x: Partial<Player> = {}): Player => ({ id, name: `Player ${id}`, pos, elig: [pos], team: 'AAA', opp: 'BBB', games: 1, status: 'pre', proj, projSource: 'sleeper', hist: [], future: [], ...x });
@@ -109,5 +109,19 @@ describe('playoffs', () => {
     expect(playoffs(b, 1, 3, false)).toEqual({ finished: '5th' });
     expect(playoffs(b, 5, 3, false)).toEqual({ finished: '6th' });
     expect(playoffs(b, 8, 3, false)).toEqual({});
+  });
+});
+
+describe('posFilters', () => {
+  const names = (k: keyof typeof SPORTS, slots: string[]) => posFilters(SPORTS[k], slots).map(f => f.label);
+  it('adds the flex spots a league uses, once each', () => {
+    expect(names('nfl', ['QB', 'RB', 'FLEX', 'FLEX', 'K'])).toEqual(['QB', 'RB', 'WR', 'TE', 'FLEX', 'K', 'DEF']);
+    expect(names('nfl', ['QB', 'RB', 'K'])).toEqual(['QB', 'RB', 'WR', 'TE', 'K', 'DEF']);
+    expect(names('nfl', ['SUPER_FLEX'])).toContain('SFLX');
+    expect(names('nba', ['G', 'F', 'UTIL'])).toEqual(['PG', 'SG', 'G', 'SF', 'PF', 'F', 'C']);
+  });
+  it('takes any eligible position', () => {
+    const f = posFilters(SPORTS.nfl, ['FLEX']).find(x => x.label === 'FLEX')!;
+    expect(['RB', 'WR', 'TE', 'QB', 'K'].map(p => f.test({ pos: p, elig: [p] }))).toEqual([true, true, true, false, false]);
   });
 });

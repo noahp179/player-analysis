@@ -51,12 +51,12 @@ export function Tag({ p, brief }: { p: Player; brief?: boolean }) {
   return null;
 }
 export const game = (p: Player) => !p.games ? '' : p.games > 1 ? `${p.games} games` : `${p.home ? 'vs' : 'at'} ${p.opp}`;
-export const Meta = ({ p, lean, tight }: { p: Player; lean?: boolean; tight?: boolean }) => <span className={`meta ${lean ? 'lean' : ''}`}><b>{p.pos}</b> {[!lean && p.team, tight && p.injury ? '' : game(p) + ((!lean || !p.injury) && p.games === 1 && p.date ? ` ${day(p.date)}` : '')].filter(Boolean).join(' · ')} <Tag p={p} brief={lean} /></span>;
+export const Meta = ({ p, lean, tight, brief = lean }: { p: Player; lean?: boolean; tight?: boolean; brief?: boolean }) => <span className={`meta ${lean ? 'lean' : ''}`}><b>{p.pos}</b> {[!lean && p.team, tight && p.injury ? '' : game(p) + ((!lean || !p.injury) && p.games === 1 && p.date ? ` ${day(p.date)}` : '')].filter(Boolean).join(' · ')} <Tag p={p} brief={brief} /></span>;
 
 export const Reasons = ({ list }: { list: { for: boolean; text: string }[] }) => <ul className="reasons">{list.map((r, i) => <li key={i} className={r.for ? 'for' : 'against'}><i aria-label={r.for ? 'For' : 'Against'}>{r.for ? '+' : '−'}</i>{r.text}</li>)}</ul>;
 
-export function Pills<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
-  return <div className="pills" role="group" aria-label={label}>{options.map(([k, l]) => <button key={k} aria-pressed={value === k} onClick={() => onChange(k)}>{l}</button>)}</div>;
+export function Pills<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string, string?][]; onChange: (v: T) => void }) {
+  return <div className="pills" role="group" aria-label={label}>{options.map(([k, l, tip]) => <button key={k} title={tip} aria-pressed={value === k} onClick={() => onChange(k)}>{l}</button>)}</div>;
 }
 
 /** Claude's text as elements: bold and bullets only, never HTML. */
