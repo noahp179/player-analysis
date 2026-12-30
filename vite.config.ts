@@ -9,13 +9,14 @@ const escapeReplacementChar: Plugin = {
   writeBundle(o) { const f = `${o.dir}/index.html`; writeFileSync(f, readFileSync(f, 'utf8').replaceAll('\uFFFD', '\\uFFFD')); },
 };
 
+// `--mode file` builds the live app as one HTML file that opens from a folder, no hosting needed.
 // `--mode artifact` builds one self-contained page that reads saved snapshots instead of calling Sleeper.
 export default defineConfig(({ mode }) => {
-  const artifact = mode === 'artifact';
+  const artifact = mode === 'artifact', single = artifact || mode === 'file';
   return {
     base: './',
     define: { __ARTIFACT__: JSON.stringify(artifact) },
-    plugins: [react(), ...(artifact ? [viteSingleFile(), escapeReplacementChar] : [])],
-    build: { outDir: artifact ? 'dist-artifact' : 'dist' },
+    plugins: [react(), ...(single ? [viteSingleFile(), escapeReplacementChar] : [])],
+    build: { outDir: artifact ? 'dist-artifact' : single ? 'dist-file' : 'dist' },
   };
 });

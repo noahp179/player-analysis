@@ -5,7 +5,7 @@ import type { Lineup, Move, Pickup, Risk } from '../engine';
 import type { Answer, Brain, Turn } from '../ai';
 
 export type View = 'week' | 'pickups' | 'players';
-export type DialogKey = { kind: 'slot'; i: number } | { kind: 'menu' } | { kind: 'claude' };
+export type DialogKey = { kind: 'slot'; i: number } | { kind: 'menu' } | { kind: 'connect' } | { kind: 'claude' };
 export type Seats = (string | null)[];
 export interface Chat { turns: (Turn & { a?: Answer })[]; live: string; busy: boolean; err: string; news: boolean; setNews: (b: boolean) => void; clear: () => void }
 

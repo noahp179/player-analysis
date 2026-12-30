@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyMove, arrange, moves, optimize, pickups, score, total, trends, winProb } from '../src/engine';
+import { leagueId } from '../src/sleeper';
 import { SPORTS, eligible } from '../src/sports';
 import type { Player, World } from '../src/types';
 
@@ -88,4 +89,13 @@ it('scores any stat line from league settings', () => expect(score({ rec: 5, rec
 it('counts a missing stat as zero in trends', () => {
   const p = P('a', 'QB', 20, { hist: [1, 2, 3, 4].map(w => ({ w, pts: 10, games: 1, opp: 'B', s: (w === 4 ? { gp: 1, pass_td: 2 } : { gp: 1 }) as Record<string, number> })) });
   expect(trends(SPORTS.nfl, p).find(t => t.label === 'Passing TDs')!.season).toBe(.5);
+});
+
+describe('leagueId', () => {
+  it('reads league links and bare numbers, and leaves usernames alone', () => {
+    expect(leagueId('https://sleeper.com/leagues/900000000000000001/team')).toBe('900000000000000001');
+    expect(leagueId(' 900000000000000001 ')).toBe('900000000000000001');
+    expect(leagueId('@tester')).toBeUndefined();
+    expect(leagueId('12345')).toBeUndefined();
+  });
 });

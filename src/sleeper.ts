@@ -52,14 +52,40 @@ async function bulk(kind: 'stats' | 'projections', sport: SportKey, season: stri
 export interface SeasonState { week: number; season: string; season_type: string; display_week: number }
 export const seasonState = (sport: SportKey) => get<SeasonState | null>(`${V1}/state/${sport}`);
 
-export interface RawLeague { league_id: string; name: string; season: string; status: string; total_rosters: number; roster_positions: string[]; scoring_settings: Stats; settings: Record<string, number> }
-export async function findLeagues(username: string, sport: SportKey) {
-  const user = await get<{ user_id: string; display_name: string } | null>(`${V1}/user/${encodeURIComponent(username.trim())}`);
-  if (!user) throw new Error(`No Sleeper account is called “${username.trim()}”. Check the spelling in Sleeper under Settings.`);
-  const st = await seasonState(sport);
-  const leagues = st ? await get<RawLeague[] | null>(`${V1}/user/${user.user_id}/leagues/${sport}/${st.season}`) : [];
-  return { user, leagues: leagues ?? [] };
+export interface RawLeague { league_id: string; name: string; sport?: SportKey; season: string; status: string; total_rosters: number; roster_positions: string[]; scoring_settings: Stats; settings: Record<string, number> }
+export interface Found { sport: SportKey; league: RawLeague }
+type RawUser = { user_id: string; display_name: string; metadata?: { team_name?: string } };
+export type Lookup = { kind: 'leagues'; user: RawUser; leagues: Found[] } | { kind: 'teams'; found: Found; teams: { userId: string; name: string; owner: string }[] };
+
+/** The league number in a Sleeper link, or a bare league number. */
+export const leagueId = (text: string) => /leagues?\/(\d{6,})/.exec(text)?.[1] ?? /^\s*(\d{15,})\s*$/.exec(text)?.[1];
+
+/** One box takes either a username, which finds leagues in every sport, or a pasted league link, which asks for your team. */
+export async function lookup(text: string): Promise<Lookup> {
+  const id = leagueId(text);
+  if (id) {
+    const league = await get<RawLeague | null>(`${V1}/league/${id}`).catch(() => null);
+    if (!league) throw new Error('Sleeper has no league at that link. Copy it again from your league’s page.');
+    const sport = league.sport ?? 'nfl';
+    if (!(sport in SPORTS)) throw new Error(`${league.name} is a sport this app does not cover yet.`);
+    const st = await seasonState(sport);
+    if (st && +league.season < +st.season) throw new Error(`${league.name} at that link is the ${league.season} season. Copy the link to this season’s league.`);
+    const [rosters, users] = await Promise.all([get<RawRoster[]>(`${V1}/league/${id}/rosters`), get<RawUser[]>(`${V1}/league/${id}/users`)]);
+    const teams = rosters.flatMap(r => { const u = users.find(x => x.user_id === r.owner_id); return u ? [{ userId: u.user_id, name: u.metadata?.team_name || u.display_name, owner: u.display_name }] : []; });
+    return { kind: 'teams', found: { sport, league }, teams };
+  }
+  const name = text.trim().replace(/^@/, '');
+  const user = await get<RawUser | null>(`${V1}/user/${encodeURIComponent(name)}`);
+  if (!user?.user_id) throw new Error(`No Sleeper account is called “${name}”. Check the spelling, or paste a link to your league instead.`);
+  const all = await Promise.allSettled((Object.keys(SPORTS) as SportKey[]).map(async sport => {
+    const st = await seasonState(sport);
+    return st ? (await get<RawLeague[] | null>(`${V1}/user/${user.user_id}/leagues/${sport}/${st.season}`) ?? []).map(league => ({ sport, league })) : [];
+  }));
+  const ok = all.filter(x => x.status === 'fulfilled');
+  if (!ok.length) throw new Error('Sleeper is not answering right now. Try again in a minute.');
+  return { kind: 'leagues', user, leagues: ok.flatMap(x => x.value) };
 }
+export const readLeague = (id: string) => get<RawLeague>(`${V1}/league/${id}`);
 
 type RawRoster = { roster_id: number; owner_id: string | null; co_owners?: string[] | null; players: string[] | null; starters: string[] | null; reserve: string[] | null; taxi?: string[] | null; settings: Record<string, number> };
 type RawMatchup = { roster_id: number; matchup_id: number | null; starters: string[] | null; players: string[] | null; players_points?: Record<string, number> };
@@ -169,6 +195,7 @@ export async function loadLeague(sportKey: SportKey, league: RawLeague, userId: 
   const match = await get<RawMatchup[]>(`${V1}/league/${id}/matchups/${base.week}`).catch(() => [] as RawMatchup[]) ?? [];
   const mineR = rosters.find(r => r.owner_id === userId || r.co_owners?.includes(userId));
   if (!mineR) throw new Error(`You don’t have a team in ${league.name}.`);
+  if (!mineR.players?.length) throw new Error(`Your team in ${league.name} has no players yet. Come back after the draft.`);
   const byRoster = new Map(match.map(x => [x.roster_id, x]));
   const teams: Team[] = rosters.map(r => {
     const u = users.find(x => x.user_id === r.owner_id), mt = byRoster.get(r.roster_id), s = r.settings ?? {};

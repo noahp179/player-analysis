@@ -15,7 +15,9 @@ npm test
 npm run build    # static site in dist/, host it anywhere
 ```
 
-Type your Sleeper username to load your leagues, or open the sample league. Sleeper needs no password. Its public API is read-only, so swaps you make here are a plan, saved in your browser. The app then lists what to change in Sleeper.
+`npm run build:file` writes the whole app as one file, `dist-file/index.html`. Open it by double-clicking; it loads live Sleeper data with no hosting.
+
+Type your Sleeper username to see your leagues in every sport, then click one. You can also paste a league link and pick your team. The app reopens that league next time, and the menu under the league name switches or disconnects it. Sleeper needs no password. Its public API is read-only, so swaps you make here are a plan, saved in your browser. The app then lists what to change in Sleeper.
 
 ## Claude
 

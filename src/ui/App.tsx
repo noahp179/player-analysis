@@ -3,10 +3,11 @@ import type { SportKey, World } from '../types';
 import { SPORTS } from '../sports';
 import { applyMove, arrange, locked, moves, optimize, pickups, total, winProb, type Risk } from '../engine';
 import { SYSTEM, accountBrain, context, describe, keyBrain, readKey, saveKey, type Answer, type Brain, type Turn } from '../ai';
-import { findLeagues, loadLeague, type RawLeague } from '../sleeper';
+import { loadLeague, readLeague } from '../sleeper';
 import { loadDemo } from '../demo';
 import { GameCtx, type DialogKey, type Game, type Seats, type View } from './game';
 import { Ask } from './Ask';
+import { Connect, type OnLeague } from './Connect';
 import { PlayerSheet } from './PlayerSheet';
 import { SlotSheet } from './Slot';
 import { Pickups, Players } from './Tables';
@@ -39,35 +40,26 @@ export function App() {
     setStep('');
   }, []);
   const demo = useCallback((s: SportKey) => run(() => __ARTIFACT__ ? loadSaved(s, () => tick(x => x + 1)) : loadDemo(s, setStep)), [run]);
-  useEffect(() => { if (__ARTIFACT__) void demo('nfl'); }, [demo]);
+  // The league opens by itself next time. A failed load keeps it, so one bad connection does not forget it.
+  const connect: OnLeague = useCallback((s, l, user) => { save('fm.league', JSON.stringify({ sport: s, id: l.league_id, user })); void run(async () => loadLeague(s, await readLeague(l.league_id), user, setStep)); }, [run]);
+  useEffect(() => {
+    if (__ARTIFACT__) return void demo('nfl');
+    try { const k = JSON.parse(saved('fm.league')) as { sport: SportKey; id: string; user: string }; if (k.sport in SPORTS) void run(async () => loadLeague(k.sport, await readLeague(k.id), k.user, setStep)); } catch { /* nothing connected yet */ }
+  }, [demo, run]);
   useEffect(() => { document.documentElement.dataset.sport = world?.sport ?? 'nfl'; }, [world]);
 
   if (step || !world) return step || __ARTIFACT__ ? <div className="boot"><Art sport={world?.sport ?? 'nfl'} />{step ? <><div className="spin" /><p>{__ARTIFACT__ ? 'Loading your team' : step}…</p></> : <p>{error}</p>}</div>
-    : <Setup error={error} onLeague={(s, l, u) => run(() => loadLeague(s, l, u, setStep))} onDemo={demo} />;
-  return <Main key={`${world.league.id}${world.sport}`} world={world} brain={brain} error={error} onDemo={demo} refresh={() => again.current && run(again.current)} leave={() => { setWorld(null); setError(''); }}
+    : <Setup error={error} onLeague={connect} onDemo={demo} />;
+  return <Main key={`${world.league.id}${world.sport}`} world={world} brain={brain} error={error} onDemo={demo} refresh={() => again.current && run(again.current)} onLeague={connect} leave={() => { save('fm.league', ''); save('fm.user', ''); setWorld(null); setError(''); }}
     onKey={(k, r) => { saveKey(k, r); setBrain(k ? keyBrain(k) : null); }} />;
 }
 
-function Setup({ error, onLeague, onDemo }: { error: string; onLeague: (s: SportKey, l: RawLeague, user: string) => void; onDemo: (s: SportKey) => void }) {
-  const [sport, setSport] = useState<SportKey>('nfl'), [name, setName] = useState(saved('fm.user')), [busy, setBusy] = useState(false), [err, setErr] = useState('');
-  const [found, setFound] = useState<{ user: { user_id: string; display_name: string }; leagues: RawLeague[] }>();
-  useEffect(() => { document.documentElement.dataset.sport = sport; }, [sport]);
-  async function find(e: React.FormEvent) {
-    e.preventDefault(); if (!name.trim()) return;
-    setBusy(true); setErr(''); setFound(undefined);
-    try { const f = await findLeagues(name, sport); save('fm.user', name.trim()); setFound(f); if (f.leagues.length === 1) onLeague(sport, f.leagues[0], f.user.user_id); } catch (x) { setErr((x as Error).message); }
-    setBusy(false);
-  }
-  return <main className="setup"><section className="hero tall"><Art sport={sport} /><h1>Set your best lineup in a minute</h1><p>Connect your Sleeper league to see who to start, who to pick up, and why.</p></section>
-    <div className="one"><form onSubmit={find}>
-      <fieldset><legend>Sport</legend><div className="pills">{Object.values(SPORTS).map(s => <button type="button" key={s.key} aria-pressed={sport === s.key} onClick={() => { setSport(s.key); setFound(undefined); }}>{s.label}</button>)}</div></fieldset>
-      <label htmlFor="user">Sleeper username</label><input id="user" value={name} onChange={e => setName(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} />
-      <button className="main wide" disabled={busy || !name.trim()}>{busy ? 'Looking…' : 'Find my leagues'}</button>
-      <p className="hint">No password needed. Sleeper lets other apps read your league, not change it.</p>
-    </form>
-    {(err || error) && <p className="err" role="alert">{err || error}</p>}
-    {found && (found.leagues.length ? <ul className="rows">{found.leagues.map(l => <li className="row" key={l.league_id}><button className="body" onClick={() => onLeague(sport, l, found.user.user_id)}><span className="who"><b>{l.name}</b><span className="meta">{l.total_rosters} teams, {l.season}</span></span><Icon n="right" size={18} /></button></li>)}</ul> : <p>{found.user.display_name} has no {SPORTS[sport].label.toLowerCase()} leagues this season.</p>)}
-    <button className="wide" onClick={() => onDemo(sport)}>Try it with a sample team</button></div>
+function Setup({ error, onLeague, onDemo }: { error: string; onLeague: OnLeague; onDemo: (s: SportKey) => void }) {
+  return <main className="setup"><section className="hero"><Art sport="nfl" /><h1>Set your best lineup in a minute</h1><p>Connect your Sleeper league to see who to start, who to pick up, and why.</p></section>
+    <div className="one">{error && <p className="err" role="alert">{error}</p>}
+      <Connect name={saved('fm.user')} onLeague={onLeague} onName={n => save('fm.user', n)} />
+      <div className="or"><span>or look around first</span></div>
+      <div className="pills" role="group" aria-label="Open a sample team">{Object.values(SPORTS).map(s => <button key={s.key} onClick={() => onDemo(s.key)}>{s.label} sample</button>)}</div></div>
   </main>;
 }
 
@@ -83,7 +75,7 @@ function ClaudeSheet({ brain, onKey }: { brain: Brain | null; onKey: (k: string,
   </form>;
 }
 
-function Main({ world, brain, error, onDemo, refresh, leave, onKey }: { world: World; brain: Brain | null; error: string; onDemo: (s: SportKey) => void; refresh: () => void; leave: () => void; onKey: (k: string, r: boolean) => void }) {
+function Main({ world, brain, error, onDemo, onLeague, refresh, leave, onKey }: { world: World; brain: Brain | null; error: string; onDemo: (s: SportKey) => void; onLeague: OnLeague; refresh: () => void; leave: () => void; onKey: (k: string, r: boolean) => void }) {
   const [view, setView] = useState<View>(viewFromHash), [risk, setRisk] = useState<Risk>('balanced'), [dialog, setDialog] = useState<DialogKey>(), [tab, setTab] = useState<'player' | 'ask'>('player'), [picked, setPicked] = useState<{ id: string; vs?: string }>();
   const real = world.teams.find(t => t.rosterId === world.me)!, set = useMemo<Seats>(() => world.league.slots.map((_, i) => real.starters[i] || null), [world]), sport = SPORTS[world.sport];
   const slot = `fm.plan.${world.league.id}.${world.sport}.${world.season}.${world.week}`;
@@ -153,6 +145,7 @@ function Main({ world, brain, error, onDemo, refresh, leave, onKey }: { world: W
   return <GameCtx.Provider value={g}><div className="app">
     <aside className="rail">
       <button className="league" onClick={() => open({ kind: 'menu' })}><span><b>{w.league.name}</b><small>{sport.label}, week {w.week}</small></span><Icon n="down" size={16} /></button>
+      {w.source === 'demo' && <button className="main join-cta" onClick={() => open({ kind: 'connect' })}>Connect my league</button>}
       <nav aria-label="Main">{VIEWS.map(([v, l], i) => <a key={v} href={`#${v}`} aria-current={view === v ? 'page' : undefined} onClick={e => { e.preventDefault(); go(v); }}><Icon n={v === 'week' ? 'team' : v} size={21} />{l}{v === 'week' && mv.length > 0 ? <i aria-label={`${mv.length} swaps to make`}>{mv.length}</i> : <kbd>{i + 1}</kbd>}</a>)}</nav>
       <dl><div><dt>Next player</dt><dd><kbd>↑</kbd><kbd>↓</kbd></dd></div><div><dt>Find a player</dt><dd><kbd>/</kbd></dd></div><div><dt>Ask Claude</dt><dd><kbd>C</kbd></dd></div><div><dt>Undo a swap</dt><dd><kbd>{mod}Z</kbd></dd></div></dl>
     </aside>
@@ -162,11 +155,15 @@ function Main({ world, brain, error, onDemo, refresh, leave, onKey }: { world: W
       {tab === 'player' ? w.players[sel.id] && <div className="dock-body" key={sel.id}><PlayerSheet key={`${sel.id}${sel.vs ?? ''}`} id={sel.id} vs={sel.vs} /></div> : <Ask />}
     </aside>
     {toast && !dialog && <div className="toast" role="status"><span>{toast}</span><button onClick={undo}>Undo</button></div>}
-    {dialog && <Sheet label={dialog.kind === 'slot' ? 'Change player' : dialog.kind === 'menu' ? 'League' : 'Claude'} onClose={() => { waiting.current = ''; close(); }}>
-      {dialog.kind === 'slot' ? <SlotSheet i={dialog.i} /> : dialog.kind === 'claude' ? <ClaudeSheet brain={brain} onKey={(k, r) => { onKey(k, r); if (!waiting.current) close(); }} />
+    {dialog && <Sheet label={dialog.kind === 'slot' ? 'Change player' : dialog.kind === 'menu' ? 'League' : dialog.kind === 'connect' ? 'Connect a league' : 'Claude'} onClose={() => { waiting.current = ''; close(); }}>
+      {dialog.kind === 'connect' ? <div className="form"><h2>{w.source === 'demo' ? 'Connect your league' : 'Your leagues'}</h2>
+        {__ARTIFACT__ ? <><p>This copy runs inside Claude, which does not let pages load live data from Sleeper, so it can only show the sample team.</p><p>In the full app, you type your Sleeper username here and pick your league. There is no password or other setup.</p></>
+          : <Connect name={saved('fm.user')} now={w.source === 'live' ? w.league.id : undefined} onLeague={(...a) => a[1].league_id === w.league.id ? close() : onLeague(...a)} onName={n => save('fm.user', n)} />}</div> : dialog.kind === 'slot' ? <SlotSheet i={dialog.i} /> : dialog.kind === 'claude' ? <ClaudeSheet brain={brain} onKey={(k, r) => { onKey(k, r); if (!waiting.current) close(); }} />
         : <div className="menu"><h2>{w.league.name}</h2><p className="hint">{sport.label}, week {w.week}, {w.league.scoringLabel} scoring. {w.source === 'demo' ? 'Made-up teams with real players and real numbers. ' : ''}{w.frozen ? 'Saved' : 'Updated'} {new Date(w.asOf).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.</p>
           {w.source === 'demo' && <><h3>Sport</h3><div className="pills">{kinds.map(k => <button key={k} aria-pressed={k === w.sport} onClick={() => k === w.sport ? close() : onDemo(k)}>{SPORTS[k].label}</button>)}</div></>}
-          <ul className="rows">{!w.frozen && <><li className="row"><button className="body" onClick={refresh}><span className="who"><b>Refresh numbers</b></span></button></li><li className="row"><button className="body" onClick={leave}><span className="who"><b>{w.source === 'demo' ? 'Connect my league' : 'Switch league'}</b></span><Icon n="right" size={18} /></button></li></>}
+          <ul className="rows">{!w.frozen && <li className="row"><button className="body" onClick={refresh}><span className="who"><b>Refresh numbers</b></span></button></li>}
+            <li className="row"><button className="body" onClick={() => open({ kind: 'connect' })}><span className="who"><b>{w.source === 'demo' ? 'Connect my league' : 'Switch league'}</b></span><Icon n="right" size={18} /></button></li>
+            {w.source === 'live' && <li className="row"><button className="body" onClick={leave}><span className="who"><b>Disconnect</b><span className="meta">Forgets your username and league on this computer</span></span></button></li>}
             <li className="row"><button className="body" onClick={() => open({ kind: 'claude' })}><span className="who"><b>Claude</b><span className="meta">{brain ? 'Connected' : 'Not connected'}</span></span><Icon n="right" size={18} /></button></li></ul></div>}
     </Sheet>}
   </div></GameCtx.Provider>;
