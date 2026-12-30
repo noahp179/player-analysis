@@ -4,3 +4,4 @@ dist-artifact
 .env*
 *.log
 dist-file
+__pycache__/
