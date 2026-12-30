@@ -122,9 +122,38 @@ export function moves(w: World, current: (string | null)[], best: Lineup): Move[
   // Fairest comparison first: same position, then same slot, then whoever makes way.
   take((o, p) => o.elig.some(e => p.elig.includes(e)));
   take((o, _, slot) => eligible(sport, slot, o.elig));
-  if (outs.length >= left.length) take(() => true);
+  take(() => true);
+  // A strategy other than most points can start someone with a lower projection.
+  while (outs.length && left.length) {
+    const x = left.shift()!, p = w.players[x.id!], out = outs.shift()!;
+    res.push({ slot: best.slots[x.i], in: p, out, gain: expected(p) - expected(out), odds: expected(out) > 0 ? beats(w, p, out) : undefined });
+  }
   for (const { id, i } of left) { const p = w.players[id!]; res.push({ slot: best.slots[i], in: p, gain: expected(p) }); }
   return res.sort((a, b) => b.gain - a.gain);
+}
+
+/** Seats exactly these players, moving as few as possible. Null when they do not all fit. */
+export function arrange(w: World, ids: string[], current: (string | null)[]): (string | null)[] | null {
+  const sport = SPORTS[w.sport], slots = w.league.slots, want = new Set(ids);
+  const seat = slots.map((_, i) => current[i] && want.has(current[i]!) ? current[i]! : null);
+  const place = (id: string, seen: Set<number>): boolean => {
+    // Empty seats first, so nobody moves without need.
+    for (const i of slots.map((_, i) => i).sort((a, b) => +!!seat[a] - +!!seat[b])) {
+      const holder = seat[i];
+      if (seen.has(i) || (holder && locked(w.players[holder])) || !eligible(sport, slots[i], w.players[id].elig)) continue;
+      seen.add(i);
+      if (!holder || place(holder, seen)) { seat[i] = id; return true; }
+    }
+    return false;
+  };
+  for (const id of want) if (!seat.includes(id) && !place(id, new Set())) return null;
+  return seat;
+}
+/** The lineup after one move. Falls back to the whole best lineup when the move cannot stand alone. */
+export function applyMove(w: World, current: (string | null)[], m: Move, best: Lineup): (string | null)[] {
+  const ids = current.filter((id): id is string => !!id && id !== m.out?.id).concat(m.in.id);
+  if (ids.length === best.ids.filter(Boolean).length && ids.every(id => best.ids.includes(id))) return best.ids;
+  return arrange(w, ids, current) ?? best.ids;
 }
 
 export const restAvg = (p: Player) => mean(p.future.map(f => f.pts));
@@ -190,12 +219,13 @@ export function reasons(w: World, a: Player, b?: Player): Reason[] {
   const last = (p: Player) => mean(p.hist.slice(-3).map(h => h.pts)), season = (p: Player) => mean(p.hist.map(h => h.pts));
   if (b && isOut(b)) out.push({ for: true, text: `${b.name} is listed ${b.injury}${b.injuryPart ? ` (${b.injuryPart.toLowerCase()})` : ''} and should not be in your lineup.` });
   else if (b && !b.games) out.push({ for: true, text: `${b.name} has no game this week.` });
+  else if (b && !locked(b) && expected(b) <= 0) out.push({ for: true, text: `${b.name} is projected for no points this week${b.injury ? ` (${b.injury.toLowerCase()})` : ''}.` });
   if (b && expected(b) > 0) {
     const d = expected(a) - expected(b);
     out.push({ for: d >= 0, text: `Projected for ${f1(expected(a))} against ${f1(expected(b))} under your scoring.` });
     const ra = range(sport, a), rb = range(sport, b);
     if (Math.abs(ra.floor - rb.floor) >= 1) out.push({ for: ra.floor > rb.floor, text: `${ra.floor > rb.floor ? 'Safer' : 'Riskier'} floor: ${f1(ra.floor)} against ${f1(rb.floor)} in a bad week.` });
-  } else out.push({ for: true, text: `Projected for ${f1(expected(a))} points under your scoring.` });
+  } else out.push({ for: expected(a) > 0, text: a.status === 'done' ? `Scored ${f1(expected(a))} points this week.` : `Projected for ${f1(expected(a))} points under your scoring.` });
   if (a.hist.length >= 4) {
     const d = last(a) - season(a);
     if (Math.abs(d) >= Math.max(1.5, season(a) * .15)) out.push({ for: d > 0, text: `${d > 0 ? 'Running hot' : 'Cooling off'}: ${f1(last(a))} a week over the last three, ${f1(season(a))} on the season.` });

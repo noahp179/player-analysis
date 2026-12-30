@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { moves, optimize, pickups, score, total, trends, winProb } from '../src/engine';
+import { applyMove, arrange, moves, optimize, pickups, score, total, trends, winProb } from '../src/engine';
 import { SPORTS, eligible } from '../src/sports';
 import type { Player, World } from '../src/types';
 
@@ -42,6 +42,30 @@ describe('lineup', () => {
     const w = W([P('a', 'RB', 5), P('b', 'WR', 7), P('c', 'RB', 12), P('d', 'WR', 9)], ['RB', 'FLEX'], ['a', 'b', 'c', 'd'], ['a', 'b']);
     const best = optimize(w, ['a', 'b', 'c', 'd'], ['a', 'b']);
     expect(moves(w, ['a', 'b'], best).reduce((t, m) => t + m.gain, 0)).toBeCloseTo(total(w, best.ids) - 12);
+  });
+});
+
+describe('trying swaps', () => {
+  it('applies moves one at a time, always legally, ending at the best total', () => {
+    let s = 11; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
+    const pos = ['QB', 'RB', 'WR', 'TE'], slots = ['QB', 'RB', 'WR', 'REC_FLEX', 'FLEX'];
+    for (let t = 0; t < 100; t++) {
+      const ps = Array.from({ length: 10 }, (_, i) => P(String(i), pos[Math.floor(rnd() * 4)], Math.round(rnd() * 250) / 10 + .1)), all = ps.map(p => p.id);
+      const w = W(ps, slots, all, []), best = optimize(w, all, []);
+      let cur = optimize({ ...w, players: Object.fromEntries(ps.map(p => [p.id, { ...p, proj: 26 - p.proj }])) }, all, []).ids;
+      for (let k = 0; k < 6; k++) {
+        const m = moves(w, cur, best)[0]; if (!m) break;
+        cur = applyMove(w, cur, m, best);
+        const on = cur.filter(Boolean); expect(new Set(on).size).toBe(on.length);
+        cur.forEach((id, i) => id && expect(eligible(SPORTS.nfl, slots[i], w.players[id].elig)).toBe(true));
+      }
+      expect(total(w, cur)).toBeCloseTo(total(w, best.ids), 6);
+    }
+  });
+  it('keeps locked players in place and says no when a player cannot fit', () => {
+    const w = W([P('a', 'RB', 5, { status: 'live' }), P('b', 'WR', 7), P('c', 'RB', 12)], ['RB', 'FLEX'], ['a', 'b', 'c'], ['a', 'b']);
+    expect(arrange(w, ['a', 'c'], ['a', 'b'])).toEqual(['a', 'c']);
+    expect(arrange(W([P('a', 'QB', 5), P('b', 'QB', 6)], ['QB', 'RB'], [], []), ['a', 'b'], ['a', null])).toBeNull();
   });
 });
 

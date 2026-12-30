@@ -1,6 +1,6 @@
 # Fantasy Master
 
-A clean dashboard for fantasy sports. Connect a Sleeper league and it works out your best lineup, who to sit, who to pick up and why, with a full file on every player.
+A phone-first app for fantasy sports. Connect a Sleeper league and it shows the swaps worth making, lets you try them with one tap, and tells you what they do to your chance of winning. It also ranks pickups and has a full page on every player.
 
 Football, basketball, hockey, baseball and Premier League soccer all run on the same engine. The sport's roster slots, stats and labels live in [`src/sports.ts`](src/sports.ts).
 
@@ -13,14 +13,14 @@ npm test
 npm run build    # static site in dist/, host it anywhere
 ```
 
-Type your Sleeper username to load your leagues, or open the sample league. Sleeper needs no password. Its public API is read-only, so you make the final moves in Sleeper.
+Type your Sleeper username to load your leagues, or open the sample league. Sleeper needs no password. Its public API is read-only, so swaps you make here are a plan, saved in your browser. The app then lists what to change in Sleeper.
 
 ## Claude
 
 The lineup, odds and reasons are calculated in the app and need no AI. Claude adds briefings, waiver research with news search, and answers to questions. There are two ways to connect:
 
-- **In the browser app**: add an Anthropic API key under Connect Claude. It stays in that browser and goes only to `api.anthropic.com`. Usage is billed to that key. A claude.ai subscription cannot be used here.
-- **As a claude.ai artifact**: `npm run build:artifact && npm run snapshot` writes `dist-artifact/`. That version answers through the viewer's own Claude account. Artifacts cannot call Sleeper, so it shows saved data.
+- **In the browser app**: add an Anthropic API key under the league menu, Claude. It stays in that browser and goes only to `api.anthropic.com`. Usage is billed to that key. A claude.ai subscription cannot be used here.
+- **As a claude.ai artifact**: `npm run build:artifact && npm run snapshot && python3 scripts/photos.py` writes `dist-artifact/`. That version answers through the viewer's own Claude account. Artifacts cannot call Sleeper, so it shows saved data.
 
 ## How the calls are made
 
