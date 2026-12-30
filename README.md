@@ -1,6 +1,8 @@
 # Fantasy Master
 
-A phone-first app for fantasy sports. Connect a Sleeper league and it shows the swaps worth making, lets you try them with one tap, and tells you what they do to your chance of winning. It also ranks pickups and has a full page on every player.
+A computer app for fantasy sports, built for screens 1280 pixels and wider. Connect a Sleeper league and it shows the swaps worth making, lets you try them with one click or a drag, and tells you what they do to your chance of winning. It also ranks pickups and keeps a full breakdown of any player docked beside your lineup.
+
+Keys: `1` `2` `3` switch screens, `↑` `↓` step through players, `/` finds a player, `C` asks Claude, and Ctrl or ⌘ `Z` undoes a swap.
 
 Football, basketball, hockey, baseball and Premier League soccer all run on the same engine. The sport's roster slots, stats and labels live in [`src/sports.ts`](src/sports.ts).
 

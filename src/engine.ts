@@ -128,6 +128,12 @@ export function moves(w: World, current: (string | null)[], best: Lineup): Move[
     const x = left.shift()!, p = w.players[x.id!], out = outs.shift()!;
     res.push({ slot: best.slots[x.i], in: p, out, gain: expected(p) - expected(out), odds: expected(out) > 0 ? beats(w, p, out) : undefined });
   }
+  // A pair that loses points while another gains reads as bad advice, so trade partners until both make sense.
+  const repair = (m: Move, out: Player) => { m.out = out; m.gain = expected(m.in) - expected(out); m.odds = expected(out) > 0 ? beats(w, m.in, out) : undefined; };
+  for (const bad of res) if (bad.gain < 0) {
+    const other = res.filter(m => m !== bad && m.out && expected(bad.in) >= expected(m.out) && expected(m.in) >= expected(bad.out)).sort((a, b) => expected(b.out) - expected(a.out))[0];
+    if (other) { const o = other.out!; repair(other, bad.out!); repair(bad, o); }
+  }
   for (const { id, i } of left) { const p = w.players[id!]; res.push({ slot: best.slots[i], in: p, gain: expected(p) }); }
   return res.sort((a, b) => b.gain - a.gain);
 }

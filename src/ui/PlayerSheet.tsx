@@ -13,12 +13,12 @@ function Weekly({ w, a, b, proj }: { w: World; a: Player; b?: Player; proj: Reco
   const of = (p: Player, x: number) => p.hist.find(h => h.w === x);
   const top = Math.max(10, ...weeks.flatMap(x => [of(a, x)?.pts ?? 0, b ? of(b, x)?.pts ?? 0 : proj[x] ?? 0]), expected(a), b ? expected(b) : 0);
   const step = [5, 10, 20, 25, 50, 100].find(s => top / s <= 4) ?? 200, max = Math.ceil(top / step) * step;
-  const H = 190, L = 26, B = 24, T = 8, bw = (wd - L) / weeks.length, y = (v: number) => T + (H - T - B) * (1 - Math.max(0, v) / max);
+  const H = 180, L = 26, B = 24, T = 8, bw = (wd - L) / weeks.length, y = (v: number) => T + (H - T - B) * (1 - Math.max(0, v) / max);
   const avg = mean(a.hist.map(h => h.pts)), each = Math.min(20, b ? bw / 2 - 1.5 : bw - 4);
   const bar = (x: number, v: number, cls: string) => { const y0 = y(v), h = y(0) - y0, r = Math.min(4, h, each / 2); return h > .5 && <path className={cls} d={`M${x} ${y(0)}V${y0 + r}Q${x} ${y0} ${x + r} ${y0}H${x + each - r}Q${x + each} ${y0} ${x + each} ${y0 + r}V${y(0)}Z`} />; };
   const h = hot != null ? of(a, hot) : undefined, hb = hot != null && b ? of(b, hot) : undefined;
   return <div className="chart" ref={ref} onMouseLeave={() => setHot(null)}>
-    <p className="read" aria-live="polite">{hot == null ? 'Tap a week for detail' : hot === w.week ? <><b>This week</b> {n1(expected(a))} projected{b ? `, ${short(b)} ${n1(expected(b))}` : ''}</>
+    <p className="read" aria-live="polite">{hot == null ? 'Point at a week for detail' : hot === w.week ? <><b>This week</b> {n1(expected(a))} projected{b ? `, ${short(b)} ${n1(expected(b))}` : ''}</>
       : <><b>Week {hot}</b> {h ? `${n1(h.pts)} vs ${h.opp}` : 'did not play'}{!b && proj[hot] != null ? `, projected ${n1(proj[hot])}` : ''}{b ? `, ${short(b)} ${hb ? n1(hb.pts) : 'did not play'}` : ''}</>}</p>
     {wd > 0 && <svg width={wd} height={H} role="img" aria-label={`Weekly points for ${a.name}${b ? ` and ${b.name}` : ''}. The game log below has every value.`}>
       {Array.from({ length: max / step + 1 }, (_, i) => i * step).map(v => <g key={v}><line x1={L} x2={wd} y1={y(v)} y2={y(v)} className="grid" /><text x={L - 6} y={y(v) + 4} className="ax" textAnchor="end">{v}</text></g>)}
@@ -65,18 +65,18 @@ export function PlayerSheet({ id, vs: vs0 }: { id: string; vs?: string }) {
     : m ? { t: `Sit for ${m.in.name}`, m }
     : mine ? { t: starts ? 'In your lineup, and should be.' : isOut(p) ? 'On your bench. Not expected to play.' : 'On your bench. Your starters project higher.' }
     : owner ? { t: `On ${owner.name}.` }
-    : up ? { t: up.now > .05 ? `Pick up: ${plus(up.now)} pts this week.` : 'Worth a bench spot.', s: [up.startsFor && `Starts ahead of ${up.startsFor.name}.`, up.drop && `Drop ${up.drop.name}.`].filter(Boolean).join(' ') }
+    : up ? { t: up.now > .05 ? `Pick up: ${plus(up.now)} pts this week.` : 'Worth a bench spot.', s: [up.startsFor && `Starts ahead of ${up.startsFor.name}.`, up.drop && `Drop ${up.drop.name}.`].filter(Boolean).join(' ').replaceAll('..', '.') }
     : { t: 'Available, but would not improve your team.' };
   const fmt = (v: number, u?: string) => u === '%' ? Math.round(v) + '%' : n1(v);
   const q = b ? `Compare ${p.name} with ${b.name} this week. Who should I start, and why?` : mine ? `Should I start or sit ${p.name} this week?` : owner ? `How worried should I be about ${p.name} this week?` : `Should I pick up ${full(p)}, and who would I drop?`;
   return <div className="ps">
-    <header style={{ background: teamColor(w, p) }}><div><small>{[p.pos, p.team, game(p) && `${game(p)}${p.date ? `, ${day(p.date)}` : ''}`].filter(Boolean).join(' · ')}</small><h2>{p.name}</h2><Tag p={p} />{p.owned != null && !p.injury && <small>Rostered in {Math.round(p.owned)}%</small>}</div><Face p={p} w={w} cut size={164} /></header>
+    <header style={{ background: teamColor(w, p) }}><div><small>{[p.pos, p.team, game(p) && `${game(p)}${p.date ? `, ${day(p.date)}` : ''}`].filter(Boolean).join(' · ')}</small><h2>{p.name}</h2><Tag p={p} />{p.owned != null && !p.injury && <small>Rostered in {Math.round(p.owned)}%</small>}</div><Face p={p} w={w} cut size={148} /></header>
     <div className="verdict"><div><b>{verdict.t}</b>{'s' in verdict && verdict.s && <span>{verdict.s}</span>}</div>{'m' in verdict && verdict.m && <button className="main" onClick={() => g.apply(verdict.m!)}>Swap <b>{plus(verdict.m.gain)}</b></button>}</div>
     <div className="figs"><div><b>{done ? n1(p.actual ?? 0) : pts(p)}</b><span>{done ? 'final' : p.projSource === 'average' ? 'estimated' : 'projected'}</span></div><div><b>{n1(seasonAvg(p))}</b><span>average</span></div><div><b>{n1(form(p))}</b><span>last three</span></div></div>
 
     <section><h3>{b ? `${last(p)} against ${last(b)}` : 'What the numbers say'}</h3>
       <Reasons list={reasons(w, p, b)} />
-      {b && expected(b) > 0 && expected(p) > 0 && <p className="odds"><b>{pct(beats(w, p, b))}</b> of the time, {last(p)} outscores {last(b)}.</p>}
+      {b && expected(b) > 0 && expected(p) > 0 && <p className="odds"><b>{pct(beats(w, p, b))}</b> of the time, {last(p)} outscores {last(b).replace(/\.$/, '')}.</p>}
       <button className="askbar" onClick={() => g.ask(q)}><Icon n="ask" size={20} />{b ? `Ask Claude: ${last(p)} or ${last(b)}?` : `Ask Claude about ${last(p)}`}<Icon n="right" size={18} /></button>
     </section>
     {expected(p) > 0 && !done && <section><h3>Bad week to good week</h3>

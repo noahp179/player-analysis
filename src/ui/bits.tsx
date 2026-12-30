@@ -51,7 +51,7 @@ export function Tag({ p }: { p: Player }) {
   return null;
 }
 export const game = (p: Player) => !p.games ? '' : p.games > 1 ? `${p.games} games` : `${p.home ? 'vs' : 'at'} ${p.opp}`;
-export const Meta = ({ p, lean }: { p: Player; lean?: boolean }) => <span className={`meta ${lean ? 'lean' : ''}`}><b>{p.pos}</b> {[!lean && p.team, game(p) + (p.games === 1 && p.date ? ` ${day(p.date)}` : '')].filter(Boolean).join(' · ')} <Tag p={p} /></span>;
+export const Meta = ({ p, lean, tight }: { p: Player; lean?: boolean; tight?: boolean }) => <span className={`meta ${lean ? 'lean' : ''}`}><b>{p.pos}</b> {[!lean && p.team, tight && p.injury ? '' : game(p) + ((!lean || !p.injury) && p.games === 1 && p.date ? ` ${day(p.date)}` : '')].filter(Boolean).join(' · ')} <Tag p={p} /></span>;
 
 export const Reasons = ({ list }: { list: { for: boolean; text: string }[] }) => <ul className="reasons">{list.map((r, i) => <li key={i} className={r.for ? 'for' : 'against'}><i aria-label={r.for ? 'For' : 'Against'}>{r.for ? '+' : '−'}</i>{r.text}</li>)}</ul>;
 
@@ -82,15 +82,10 @@ export function useWidth<T extends Element>(): [React.RefObject<T | null>, numbe
   return [ref, wd];
 }
 
-/** Bottom sheet on a phone, side panel on a wide screen. */
-export function Sheet({ label, onClose, onBack, side, children }: { label: string; onClose: () => void; onBack?: () => void; side?: boolean; children: ReactNode }) {
+export function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => { const d = ref.current!; if (!d.open) d.showModal(); document.documentElement.classList.add('held'); return () => { document.documentElement.classList.remove('held'); }; }, []);
-  useEffect(() => { ref.current?.querySelector('.sheet-body')?.scrollTo(0, 0); }, [label]);
-  return <dialog ref={ref} className={`sheet ${side ? 'side' : ''}`} aria-label={label} onCancel={e => { e.preventDefault(); onClose(); }} onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-    <div className="sheet-in">
-      <div className="sheet-bar">{onBack ? <button className="round" onClick={onBack} aria-label="Back"><Icon n="left" size={20} /></button> : <span />}<button className="round" onClick={onClose} aria-label="Close"><Icon n="x" size={20} /></button></div>
-      <div className="sheet-body">{children}</div>
-    </div>
+  useEffect(() => { const d = ref.current!; if (!d.open) d.showModal(); }, []);
+  return <dialog ref={ref} className="sheet" aria-label={label} onCancel={e => { e.preventDefault(); onClose(); }} onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="sheet-in"><button className="round" onClick={onClose} aria-label="Close"><Icon n="x" size={18} /></button><div className="sheet-body">{children}</div></div>
   </dialog>;
 }

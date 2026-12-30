@@ -46,10 +46,12 @@ export async function loadDemo(sportKey: SportKey, onStep: (s: string) => void):
   const early = (id: string) => mean(base.players[id].hist.filter(h => h.w <= base.week / 2).map(h => h.pts));
   const drafted = teams.flatMap(t => t.players);
   const then: World = { ...world, players: Object.fromEntries(drafted.map(id => [id, { ...base.players[id], proj: early(id), injury: undefined, status: 'pre', hist: [] }])) };
+  // Lineups are set as if the week had not started, so a sample opened midweek is still full.
+  const fresh: World = { ...world, players: Object.fromEntries(Object.entries(world.players).map(([k, p]) => [k, { ...p, status: 'pre' as const }])) };
   const rated = teams.map(t => {
-    const best = optimize(world, t.players, []).ids;
+    const best = optimize(fresh, t.players, []).ids;
     t.starters = optimize(then, t.players, []).ids.map(x => x ?? '');
-    return { t, best, full: total(world, best), gap: total(world, best) - total(world, t.starters) };
+    return { t, best, full: total(fresh, best), gap: total(fresh, best) - total(fresh, t.starters) };
   });
   const me = rated.sort((a, b) => b.gap - a.gap)[0], opp = rated.filter(x => x !== me).sort((a, b) => Math.abs(a.full - me.full) - Math.abs(b.full - me.full))[0];
   opp.t.starters = opp.best.map(x => x ?? '');

@@ -5,16 +5,16 @@ import { applyMove, arrange, locked, moves, optimize, pickups, total, winProb, t
 import { SYSTEM, accountBrain, context, describe, keyBrain, readKey, saveKey, type Answer, type Brain, type Turn } from '../ai';
 import { findLeagues, loadLeague, type RawLeague } from '../sleeper';
 import { loadDemo } from '../demo';
-import { GameCtx, type Game, type Seats, type SheetKey, type View } from './game';
+import { GameCtx, type DialogKey, type Game, type Seats, type View } from './game';
 import { Ask } from './Ask';
-import { Art, Home } from './Home';
-import { Pickups, Players } from './Lists';
 import { PlayerSheet } from './PlayerSheet';
-import { SlotSheet, TeamView } from './Team';
+import { SlotSheet } from './Slot';
+import { Pickups, Players } from './Tables';
+import { Art, Week } from './Week';
 import { Icon, Sheet, last, pct, photos } from './bits';
 
-const VIEWS: [View, string][] = [['home', 'Home'], ['team', 'Team'], ['pickups', 'Pickups'], ['players', 'Players'], ['ask', 'Ask']];
-const viewFromHash = (): View => VIEWS.find(([v]) => v === location.hash.slice(1))?.[0] ?? 'home';
+const VIEWS: [View, string][] = [['week', 'This week'], ['pickups', 'Pickups'], ['players', 'Players']];
+const viewFromHash = (): View => VIEWS.find(([v]) => v === location.hash.slice(1))?.[0] ?? 'week';
 const saved = (k: string) => { try { return localStorage.getItem(k) ?? ''; } catch { return ''; } };
 const save = (k: string, v: string) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch { /* fine without it */ } };
 const SNAPS: SportKey[] = ['nfl', 'nba', 'clubsoccer:epl'];
@@ -60,7 +60,7 @@ function Setup({ error, onLeague, onDemo }: { error: string; onLeague: (s: Sport
   }
   return <main className="setup"><section className="hero tall"><Art sport={sport} /><h1>Set your best lineup in a minute</h1><p>Connect your Sleeper league to see who to start, who to pick up, and why.</p></section>
     <div className="one"><form onSubmit={find}>
-      <fieldset><legend>Sport</legend><div className="pills wrap">{Object.values(SPORTS).map(s => <button type="button" key={s.key} aria-pressed={sport === s.key} onClick={() => { setSport(s.key); setFound(undefined); }}>{s.label}</button>)}</div></fieldset>
+      <fieldset><legend>Sport</legend><div className="pills">{Object.values(SPORTS).map(s => <button type="button" key={s.key} aria-pressed={sport === s.key} onClick={() => { setSport(s.key); setFound(undefined); }}>{s.label}</button>)}</div></fieldset>
       <label htmlFor="user">Sleeper username</label><input id="user" value={name} onChange={e => setName(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} />
       <button className="main wide" disabled={busy || !name.trim()}>{busy ? 'Looking…' : 'Find my leagues'}</button>
       <p className="hint">No password needed. Sleeper lets other apps read your league, not change it.</p>
@@ -84,22 +84,25 @@ function ClaudeSheet({ brain, onKey }: { brain: Brain | null; onKey: (k: string,
 }
 
 function Main({ world, brain, error, onDemo, refresh, leave, onKey }: { world: World; brain: Brain | null; error: string; onDemo: (s: SportKey) => void; refresh: () => void; leave: () => void; onKey: (k: string, r: boolean) => void }) {
-  const [view, setView] = useState<View>(viewFromHash), [risk, setRisk] = useState<Risk>('balanced'), [sheets, setSheets] = useState<SheetKey[]>([]);
+  const [view, setView] = useState<View>(viewFromHash), [risk, setRisk] = useState<Risk>('balanced'), [dialog, setDialog] = useState<DialogKey>(), [tab, setTab] = useState<'player' | 'ask'>('player'), [picked, setPicked] = useState<{ id: string; vs?: string }>();
   const real = world.teams.find(t => t.rosterId === world.me)!, set = useMemo<Seats>(() => world.league.slots.map((_, i) => real.starters[i] || null), [world]), sport = SPORTS[world.sport];
   const slot = `fm.plan.${world.league.id}.${world.sport}.${world.season}.${world.week}`;
   // A saved plan only holds while the lineup it was made from is still the one set in Sleeper, and nobody in it has changed teams or locked.
   const [plan, setPlanRaw] = useState<Seats>(() => { try { const s = JSON.parse(saved(slot)) as { from: Seats; to: Seats }; if (JSON.stringify(s.from) === JSON.stringify(set) && s.to.every((id, i) => id === set[i] || ((!id || (real.players.includes(id) && !locked(world.players[id]))) && !(set[i] && locked(world.players[set[i]!]))))) return s.to; } catch { /* none saved */ } return set; });
-  const [toast, setToast] = useState<{ text: string; prev: Seats }>();
-  const setPlan = (to: Seats, text?: string) => { save(slot, JSON.stringify(to) === JSON.stringify(set) ? '' : JSON.stringify({ from: set, to })); setToast(text ? { text: opp && total(w, to) !== total(w, plan) ? `${text}. ${pct(winProb(w, to, theirs))} to win` : text, prev: plan } : undefined); setPlanRaw(to); };
-  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(undefined), 6000); return () => clearTimeout(t); }, [toast]);
+  const [toast, setToast] = useState(''), past = useRef<Seats[]>([]);
+  const put = (to: Seats) => { save(slot, JSON.stringify(to) === JSON.stringify(set) ? '' : JSON.stringify({ from: set, to })); setPlanRaw(to); };
+  const setPlan = (to: Seats, text: string) => { past.current.push(plan); setToast(opp && total(w, to) !== total(w, plan) ? `${text}. ${pct(winProb(w, to, theirs))} to win` : text); put(to); };
+  const undo = () => { const p = past.current.pop(); if (p) { put(p); setToast(''); } };
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 6000); return () => clearTimeout(t); }, [toast]);
   useEffect(() => { const f = () => setView(viewFromHash()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
 
   const w = useMemo<World>(() => ({ ...world, teams: world.teams.map(t => t.rosterId === world.me ? { ...t, starters: plan.map(x => x ?? '') } : t) }), [world, plan]);
   const me = w.teams.find(t => t.rosterId === w.me)!, opp = w.teams.find(t => t.rosterId === w.opp), theirs = opp?.starters ?? [];
   const best = useMemo(() => optimize(w, me.players.filter(p => !me.reserve.includes(p)), plan, risk), [w, risk]);
   const mv = useMemo(() => moves(w, plan, best), [w, best]), todo = useMemo(() => moves(world, set, { slots: world.league.slots, ids: plan }), [world, plan]), ups = useMemo(() => pickups(world), [world]);
-  const go = (v: View) => { location.hash = v; setView(v); setSheets([]); scrollTo(0, 0); };
-  const open = (s: SheetKey) => setSheets(x => [...x, s]), closeAll = () => setSheets([]);
+  const go = (v: View) => { location.hash = v; setView(v); };
+  const open = (d: DialogKey) => setDialog(d), close = () => setDialog(undefined);
+  const first = mv[0], sel = picked && w.players[picked.id] ? picked : first ? { id: first.in.id, vs: first.out?.id } : { id: plan.find(Boolean) ?? me.players[0] };
 
   const [turns, setTurns] = useState<Game['chat']['turns']>([]), [live, setLive] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [news, setNews] = useState(true);
   const waiting = useRef(''), stop = useRef<AbortController>(undefined);
@@ -115,29 +118,54 @@ function Main({ world, brain, error, onDemo, refresh, leave, onKey }: { world: W
     catch (e) { if (ctl.signal.aborted) return; setErr(`${(e as Error).message}`); setTurns(turns); }
     setLive(''); setBusy(false);
   };
-  const ask = (q: string) => { if (!q.trim() || busy) { if (busy) go('ask'); return; } go('ask'); if (brain) void send(q, brain); else { waiting.current = q; setSheets([{ kind: 'claude' }]); } };
-  useEffect(() => { if (brain && waiting.current) { const q = waiting.current; waiting.current = ''; setSheets([]); void send(q, brain); } }, [brain]);
+  const ask = (q: string) => { setTab('ask'); if (!q.trim() || busy) return; if (brain) void send(q, brain); else { waiting.current = q; open({ kind: 'claude' }); } };
+  useEffect(() => { if (brain && waiting.current) { const q = waiting.current; waiting.current = ''; close(); void send(q, brain); } }, [brain]);
 
   const g: Game = {
     w, me, opp, sport, plan, set, theirs, best, mv, todo, ups, risk, setRisk, go, open, brain, ask,
-    player: (p, vs) => p && open({ kind: 'player', id: p.id, vs: vs?.id }),
-    apply: m => { setPlan(applyMove(w, plan, m, best), `${last(m.in)} in${m.out ? `, ${last(m.out)} out` : ''}`); closeAll(); },
-    applyAll: () => { setPlan(best.ids, 'Best lineup set'); scrollTo({ top: 0, behavior: 'smooth' }); },
-    seat: (i, p) => { const out = plan[i], ids = plan.filter((x): x is string => !!x && x !== out).concat(p.id), next = plan.map((x, k) => k === i ? p.id : x); setPlan(arrange(w, ids, next) ?? next, `${last(p)} in${out ? `, ${last(w.players[out])} out` : ''}`); closeAll(); },
+    sel, player: (p, vs) => { if (p) { setPicked({ id: p.id, vs: vs?.id }); setTab('player'); close(); } },
+    apply: m => { setPlan(applyMove(w, plan, m, best), `${last(m.in)} in${m.out ? `, ${last(m.out)} out` : ''}`); close(); },
+    applyAll: () => setPlan(best.ids, 'Best lineup set'),
+    seat: (i, p) => { const out = plan[i], ids = plan.filter((x): x is string => !!x && x !== out).concat(p.id), next = plan.map((x, k) => k === i ? p.id : x); setPlan(arrange(w, ids, next) ?? next, `${last(p)} in${out ? `, ${last(w.players[out])} out` : ''}`); close(); },
     reset: () => setPlan(set, 'Back to the lineup set in Sleeper'),
     chat: { turns, live, busy, err, news, setNews, clear: () => { stop.current?.abort(); setTurns([]); setErr(''); setLive(''); setBusy(false); } },
   };
-  const top = sheets.at(-1), nav = VIEWS.map(([v, l]) => <a key={v} href={`#${v}`} aria-current={view === v ? 'page' : undefined} onClick={e => { e.preventDefault(); go(v); }}><span><Icon n={v} />{v === 'team' && mv.length > 0 && <i aria-label={`${mv.length} swaps to make`}>{mv.length}</i>}</span>{l}</a>);
-  const kinds = w.frozen ? SNAPS : Object.keys(SPORTS) as SportKey[];
+  const keys = useRef<(e: KeyboardEvent) => void>(undefined);
+  keys.current = e => {
+    const el = e.target as HTMLElement, typing = /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName);
+    if (dialog) return;
+    if (el.id === 'find' && (e.key === 'ArrowDown' || e.key === 'Enter')) { e.preventDefault(); document.querySelector<HTMLElement>('main [data-pid]')?.click(); document.querySelector<HTMLElement>('main [data-pid]')?.focus(); return; }
+    if (typing) return;
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) { e.preventDefault(); undo(); return; }
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (VIEWS[+e.key - 1]) go(VIEWS[+e.key - 1][0]);
+    else if (e.key === '/') { e.preventDefault(); go('players'); requestAnimationFrame(() => document.getElementById('find')?.focus()); }
+    else if (e.key === 'c') { e.preventDefault(); setTab('ask'); requestAnimationFrame(() => document.getElementById('question')?.focus()); }
+    else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !el.closest('.dock')) {
+      const all = [...document.querySelectorAll<HTMLElement>('main [data-pid]:not(.foe)')]; if (!all.length) return;
+      e.preventDefault();
+      const at = all.findIndex(x => x.dataset.pid === sel.id), n = all[Math.max(0, Math.min(all.length - 1, at < 0 ? 0 : at + (e.key === 'ArrowDown' ? 1 : -1)))];
+      n.click(); n.focus();
+    }
+  };
+  useEffect(() => { const f = (e: KeyboardEvent) => keys.current?.(e); addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, []);
+  const kinds = w.frozen ? SNAPS : Object.keys(SPORTS) as SportKey[], mod = /Mac/.test(navigator.userAgent) ? '⌘' : 'Ctrl ';
   return <GameCtx.Provider value={g}><div className="app">
-    <header className="bar"><button className="league" onClick={() => open({ kind: 'menu' })}><b>{w.league.name}</b><Icon n="down" size={16} /></button><span>Week {w.week}</span></header>
-    <nav aria-label="Main">{nav}</nav>
-    <main key={view}>{error && <p className="err pad" role="alert">{error}</p>}{view === 'home' ? <Home /> : view === 'team' ? <TeamView /> : view === 'pickups' ? <Pickups /> : view === 'players' ? <Players /> : <Ask />}</main>
-    {toast && !top && <div className={`toast ${view === 'ask' ? 'high' : ''}`} role="status"><span>{toast.text}</span><button onClick={() => { setPlan(toast.prev); }}>Undo</button></div>}
-    {top && <Sheet side={top.kind === 'player'} label={top.kind === 'player' ? w.players[top.id].name : top.kind === 'slot' ? 'Change player' : top.kind === 'menu' ? 'League' : 'Claude'} onClose={() => { waiting.current = ''; closeAll(); }} onBack={sheets.length > 1 ? () => setSheets(s => s.slice(0, -1)) : undefined}>
-      {top.kind === 'player' ? <PlayerSheet key={top.id} id={top.id} vs={top.vs} /> : top.kind === 'slot' ? <SlotSheet i={top.i} /> : top.kind === 'claude' ? <ClaudeSheet brain={brain} onKey={(k, r) => { onKey(k, r); if (!waiting.current) closeAll(); }} />
+    <aside className="rail">
+      <button className="league" onClick={() => open({ kind: 'menu' })}><span><b>{w.league.name}</b><small>{sport.label}, week {w.week}</small></span><Icon n="down" size={16} /></button>
+      <nav aria-label="Main">{VIEWS.map(([v, l], i) => <a key={v} href={`#${v}`} aria-current={view === v ? 'page' : undefined} onClick={e => { e.preventDefault(); go(v); }}><Icon n={v === 'week' ? 'team' : v} size={21} />{l}{v === 'week' && mv.length > 0 ? <i aria-label={`${mv.length} swaps to make`}>{mv.length}</i> : <kbd>{i + 1}</kbd>}</a>)}</nav>
+      <dl><div><dt>Next player</dt><dd><kbd>↑</kbd><kbd>↓</kbd></dd></div><div><dt>Find a player</dt><dd><kbd>/</kbd></dd></div><div><dt>Ask Claude</dt><dd><kbd>C</kbd></dd></div><div><dt>Undo a swap</dt><dd><kbd>{mod}Z</kbd></dd></div></dl>
+    </aside>
+    <main key={view}>{error && <p className="err" role="alert">{error}</p>}{view === 'week' ? <Week /> : view === 'pickups' ? <Pickups /> : <Players />}</main>
+    <aside className="dock" aria-label="Details">
+      <div className="tabs" role="tablist"><button role="tab" aria-selected={tab === 'player'} onClick={() => setTab('player')}>{w.players[sel.id]?.name ?? 'Player'}</button><button role="tab" aria-selected={tab === 'ask'} onClick={() => setTab('ask')}><Icon n="ask" size={18} />Claude{busy && <i className="spin tiny" />}</button></div>
+      {tab === 'player' ? w.players[sel.id] && <div className="dock-body" key={sel.id}><PlayerSheet key={`${sel.id}${sel.vs ?? ''}`} id={sel.id} vs={sel.vs} /></div> : <Ask />}
+    </aside>
+    {toast && !dialog && <div className="toast" role="status"><span>{toast}</span><button onClick={undo}>Undo</button></div>}
+    {dialog && <Sheet label={dialog.kind === 'slot' ? 'Change player' : dialog.kind === 'menu' ? 'League' : 'Claude'} onClose={() => { waiting.current = ''; close(); }}>
+      {dialog.kind === 'slot' ? <SlotSheet i={dialog.i} /> : dialog.kind === 'claude' ? <ClaudeSheet brain={brain} onKey={(k, r) => { onKey(k, r); if (!waiting.current) close(); }} />
         : <div className="menu"><h2>{w.league.name}</h2><p className="hint">{sport.label}, week {w.week}, {w.league.scoringLabel} scoring. {w.source === 'demo' ? 'Made-up teams with real players and real numbers. ' : ''}{w.frozen ? 'Saved' : 'Updated'} {new Date(w.asOf).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.</p>
-          {w.source === 'demo' && <><h3>Sport</h3><div className="pills wrap">{kinds.map(k => <button key={k} aria-pressed={k === w.sport} onClick={() => k === w.sport ? closeAll() : onDemo(k)}>{SPORTS[k].label}</button>)}</div></>}
+          {w.source === 'demo' && <><h3>Sport</h3><div className="pills">{kinds.map(k => <button key={k} aria-pressed={k === w.sport} onClick={() => k === w.sport ? close() : onDemo(k)}>{SPORTS[k].label}</button>)}</div></>}
           <ul className="rows">{!w.frozen && <><li className="row"><button className="body" onClick={refresh}><span className="who"><b>Refresh numbers</b></span></button></li><li className="row"><button className="body" onClick={leave}><span className="who"><b>{w.source === 'demo' ? 'Connect my league' : 'Switch league'}</b></span><Icon n="right" size={18} /></button></li></>}
             <li className="row"><button className="body" onClick={() => open({ kind: 'claude' })}><span className="who"><b>Claude</b><span className="meta">{brain ? 'Connected' : 'Not connected'}</span></span><Icon n="right" size={18} /></button></li></ul></div>}
     </Sheet>}

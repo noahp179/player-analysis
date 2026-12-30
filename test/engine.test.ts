@@ -38,6 +38,12 @@ describe('lineup', () => {
     const w = W([P('a', 'RB', 15, { date: '2027-01-04' }), P('b', 'RB', 10, { date: '2026-12-31' })], ['RB', 'FLEX'], ['a', 'b'], []);
     expect(optimize(w, ['a', 'b'], []).ids).toEqual(['b', 'a']);
   });
+  it('does not suggest a swap that loses points when another pairing avoids it', () => {
+    const w = W([P('d1', 'TE', 0), P('d2', 'TE', 21), P('d3', 'TE', 26), P('g', 'K', .6)], ['TE', 'FLEX', 'K'], ['d1', 'd2', 'd3', 'g'], ['d1', 'd2', '']);
+    const target = { slots: w.league.slots, ids: ['d3', null, 'g'] };
+    const m = moves(w, ['d1', 'd2', null], target);
+    expect(m.every(x => x.gain >= 0)).toBe(true); expect(m).toHaveLength(2);
+  });
   it('move gains add up to the change in total', () => {
     const w = W([P('a', 'RB', 5), P('b', 'WR', 7), P('c', 'RB', 12), P('d', 'WR', 9)], ['RB', 'FLEX'], ['a', 'b', 'c', 'd'], ['a', 'b']);
     const best = optimize(w, ['a', 'b', 'c', 'd'], ['a', 'b']);
