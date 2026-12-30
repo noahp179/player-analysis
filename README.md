@@ -1,6 +1,6 @@
 # Fantasy Master
 
-A futuristic command center for fantasy sports. Connect a Sleeper league and it works out your best lineup, who to sit, who to pick up and why, with a full file on every player.
+A clean dashboard for fantasy sports. Connect a Sleeper league and it works out your best lineup, who to sit, who to pick up and why, with a full file on every player.
 
 Football, basketball, hockey, baseball and Premier League soccer all run on the same engine. The sport's roster slots, stats and labels live in [`src/sports.ts`](src/sports.ts).
 
