@@ -1,5 +1,4 @@
 /* What players are worth beyond this week: real trades (FantasyCalc), draft position (Sleeper) and dynasty expert rankings (FantasyPros, through DynastyProcess). All free, no key. */
-import { useEffect, useState } from 'react';
 import type { Player, World } from './types';
 import { get } from './sleeper';
 import { plain } from './draft';
@@ -38,14 +37,10 @@ export function market(k: Shape): Promise<Market> {
   if (!kept.has(key)) { const p = __ARTIFACT__ ? fetch('data/market.json').then(r => { if (!r.ok) throw new Error('This page’s saved player values did not load.'); return r.json() as Promise<Market>; }) : loadMarket(k); p.catch(() => kept.delete(key)); kept.set(key, p); }
   return kept.get(key)!;
 }
-/** Player values for this league, loaded the first time a page needs them. */
-export function useMarket(w: World) {
-  const [m, set] = useState<Market | undefined>(() => w.sport === 'nfl' ? undefined : byPoints(w)), [err, setErr] = useState('');
-  useEffect(() => { if (w.sport !== 'nfl') return; let on = true; market(shapeOf(w)).then(x => on && set(x), e => on && setErr((e as Error).message)); return () => { on = false; }; }, [w.league.id]);
-  return { m, err };
-}
+/** Player values for this league: a real market for football, points above free agents elsewhere. */
+export const valuesFor = (w: World) => w.sport === 'nfl' ? market(shapeOf(w)) : Promise.resolve(byPoints(w));
 /** Other sports have no trade market to read, so a player is worth what they score above the best free agents. */
-function byPoints(w: World): Market {
+export function byPoints(w: World): Market {
   const taken = new Set(w.teams.flatMap(t => t.players)), ps = Object.values(w.players).map(p => ({ p, l: level(p) })), free = ps.filter(x => !taken.has(x.p.id)).map(x => x.l).sort((a, b) => b - a), bar = free[4] ?? 0, top = Math.max(1, ...ps.map(x => x.l)) - bar;
   const now = Object.fromEntries(ps.filter(x => x.l > bar).sort((a, b) => b.l - a.l).map((x, i) => [x.p.id, { v: Math.round(10000 * ((x.l - bar) / top) ** 1.3), trend: 0, rank: i + 1, pos: x.p.pos, posRank: 0, name: x.p.name }]));
   return { now, dyn: now, picks: [], adp: {}, expert: {}, season: 0, at: Date.now() };

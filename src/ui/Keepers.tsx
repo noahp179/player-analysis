@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ord } from '../engine';
 import { FADE, keepers, type Cost, type Keeper } from '../keepers';
-import { useMarket, worthOf } from '../market';
+import { worthOf } from '../market';
+import { useMarket } from './useMarket';
 import { loadDraft, type LeagueDraft } from '../sleeper';
 import { useDrafts } from './Draft';
 import { useGame } from './game';

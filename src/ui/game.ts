@@ -11,7 +11,7 @@ export type View = 'week' | 'pickups' | 'players' | 'watchlist' | 'draft' | 'pro
 export type Other = { kind: 'college'; bio: Bio } | { kind: 'pick'; key: string; pick: Pick; format: Format; at?: number } | { kind: 'rival'; id: number };
 /** A trade being looked at. */
 export interface Deal { team?: number; give: string[]; take: string[]; givePicks: string[]; takePicks: string[] }
-export type DialogKey = { kind: 'slot'; i: number } | { kind: 'menu' } | { kind: 'connect' } | { kind: 'claude' } | { kind: 'compare' };
+export type DialogKey = { kind: 'slot'; i: number } | { kind: 'menu' } | { kind: 'connect' } | { kind: 'ai' } | { kind: 'compare' };
 export type Seats = (string | null)[];
 export interface Chat { turns: (Turn & { a?: Answer })[]; live: string; busy: boolean; err: string; news: boolean; setNews: (b: boolean) => void; clear: () => void }
 
@@ -33,7 +33,7 @@ export interface Game {
   apply: (m: Move) => void; applyAll: () => void; seat: (i: number, p: Player) => void; reset: () => void;
   /** Players picked to compare side by side, up to MAX_PICKS. */
   picks: string[]; toggle: (id: string) => void; clearPicks: () => void;
-  brain: Brain | null; ask: (q: string) => void; chat: Chat;
+  brain: Brain | null; /** What to call the connected AI. */ ai: string; ask: (q: string) => void; chat: Chat;
 }
 export const MAX_PICKS = 5;
 export const GameCtx = createContext<Game>(null!);

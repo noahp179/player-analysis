@@ -2,7 +2,7 @@
 
 A computer app for fantasy sports, built for screens 1280 pixels and wider. Connect a Sleeper league and it shows the swaps worth making, lets you try them with one click or a drag, and tells you what they do to your chance of winning. It also ranks pickups and keeps a full breakdown of any player docked beside your lineup.
 
-Keys: `1` to `5` switch sections, `↑` `↓` step through players, `/` finds a player, `C` asks Claude, and Ctrl or ⌘ `Z` undoes a swap.
+Keys: `1` to `5` switch sections, `↑` `↓` step through players, `/` finds a player, `C` asks your AI, and Ctrl or ⌘ `Z` undoes a swap.
 
 Football, basketball, hockey, baseball and Premier League soccer all run on the same engine. The sport's roster slots, stats and labels live in [`src/sports.ts`](src/sports.ts).
 
@@ -40,12 +40,17 @@ npm run build    # static site in dist/, host it anywhere
 
 Type your Sleeper username to see your leagues in every sport, then click one. You can also paste a league link and pick your team. The app reopens that league next time, and the menu under the league name switches or disconnects it. Sleeper needs no password. Its public API is read-only, so swaps you make here are a plan, saved in your browser. The app then lists what to change in Sleeper.
 
-## Claude
+## Connect your own AI
 
-The lineup, odds and reasons are calculated in the app and need no AI. Claude adds briefings, waiver research with news search, and answers to questions. There are two ways to connect:
+The lineup, odds and reasons are calculated in the app and need no AI. An AI adds briefings, news checks and answers to questions. "Connect your AI" in the app ([`src/ui/AiSheet.tsx`](src/ui/AiSheet.tsx)) offers these, easiest first:
 
-- **In the browser app**: add an Anthropic API key under the league menu, Claude. It stays in that browser and goes only to `api.anthropic.com`. Usage is billed to that key. A claude.ai subscription cannot be used here.
+- **Paste into a chat**: copies the question and the league's numbers, then opens ChatGPT or Claude. Needs no setup.
+- **Claude desktop add-on**: `npm run build:addon` writes `dist-server/fantasy-master.mcpb`, and the app offers it as a download. It runs on the person's computer, so nothing is hosted.
+- **By link**: the same tools over HTTP ([`server/http.ts`](server/http.ts)), for claude.ai, ChatGPT and other MCP clients. The link has to be public, so this appears in the app only when it is built with `VITE_MCP_URL=https://your-host/mcp`. `npm run mcp` runs it locally, and `npm run build:vercel` lays out the app and the link for Vercel. OpenAI's help page lists custom MCP servers for Business, Enterprise and Edu plans, so other ChatGPT plans may not have them.
+- **API key**: Anthropic or OpenAI, told apart by how the key starts. It stays in the browser and goes only to that company, who bills for use. Claude and ChatGPT subscriptions do not cover it.
 - **As a claude.ai artifact**: `npm run build:artifact && npm run snapshot && python3 scripts/photos.py` writes `dist-artifact/`. That version answers through the viewer's own Claude account. Artifacts cannot call Sleeper, so it shows saved data.
+
+The add-on and the link share six read-only tools in [`server/tools.ts`](server/tools.ts), which run the app's own engine: `list_leagues`, `get_my_team`, `compare_players`, `find_pickups`, `check_trade` and `league_outlook`. The link has no sign-in and stores nothing. It carries a Sleeper username, and Sleeper shows leagues to anyone who has one. Before opening it to the public, add a rate limit. Try a tool with `npx vite-node scripts/askmcp.ts -- <username or link> get_my_team`.
 
 ## How the calls are made
 

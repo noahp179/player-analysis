@@ -66,7 +66,7 @@ export function Pills<T extends string>({ label, value, options, onChange }: { l
   return <div className="pills" role="group" aria-label={label}>{options.map(([k, l, tip]) => <button key={k} title={tip} aria-pressed={value === k} onClick={() => onChange(k)}>{l}</button>)}</div>;
 }
 
-/** Claude's text as elements: bold and bullets only, never HTML. */
+/** The AI's text as elements: bold and bullets only, never HTML. */
 export function Prose({ text }: { text: string }) {
   const bold = (s: string): ReactNode[] => s.split(/(\*\*[^*]+\*\*)/).map((x, i) => x.startsWith('**') && x.endsWith('**') && x.length > 4 ? <b key={i}>{x.slice(2, -2)}</b> : x);
   const out: ReactNode[] = []; let list: string[] = [];

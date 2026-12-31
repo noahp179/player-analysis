@@ -18,7 +18,18 @@ const store = (mode: IDBTransactionMode) => new Promise<IDBObjectStore>((ok, no)
   r.onerror = () => no(r.error);
   r.onsuccess = () => ok(r.result.transaction('c', mode).objectStore('c'));
 });
+/** Outside a browser there is no IndexedDB, so a server keeps the most recent answers in memory. */
+const memory = new Map<string, { at: number; v: Promise<unknown> }>();
 export async function cached<T>(key: string, make: () => Promise<T>): Promise<T> {
+  if (typeof indexedDB === 'undefined') {
+    const hit = memory.get(key);
+    if (hit && Date.now() - hit.at < KEEP) return hit.v as Promise<T>;
+    const v = make();
+    memory.delete(key); memory.set(key, { at: Date.now(), v });
+    v.catch(() => memory.delete(key));
+    if (memory.size > 90) memory.delete(memory.keys().next().value!);
+    return v;
+  }
   try {
     const s = await store('readonly');
     const hit = await new Promise<{ at: number; v: T } | undefined>((ok, no) => { const r = s.get(key); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });

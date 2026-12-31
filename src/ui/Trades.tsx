@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 
 import { desk, ideas, judge, type Idea, type Side, type Verdict } from '../trade';
-import { useMarket, worthOf, level } from '../market';
+import { worthOf, level } from '../market';
+import { useMarket } from './useMarket';
 import { formNow, history, simulate, type History } from '../season';
 import type { World } from '../types';
 import { useGame } from './game';
@@ -35,7 +36,7 @@ export function Trades() {
     <div className="filters"><label className="cmp">Trade with <select value={partner?.rosterId ?? ''} onChange={e => setDeal({ team: +e.target.value || undefined, give: deal.give, take: [], givePicks: deal.givePicks, takePicks: [] })}><option value="">Pick a team</option>{w.teams.filter(t => t.rosterId !== w.me).map(t => <option key={t.rosterId} value={t.rosterId}>{t.name}</option>)}</select></label>{some && <button className="more" onClick={() => setDeal({ team: deal.team, give: [], take: [], givePicks: [], takePicks: [] })}>Clear trade</button>}</div>
     {partner ? <><div className="scale" aria-live="polite">{v ? <><div><h2>{call(v, partner.name)}</h2><Bar v={v} /><p className="hint">You send {k(v.mine)}{v.spotTheirs > 0 && ` plus ${k(v.spotTheirs)} for the roster spot you take up`} and get {k(v.theirs)}{v.spotMine > 0 && ` plus ${k(v.spotMine)} for the open roster spot`}.</p></div>
       <dl><div><dt>Your lineup</dt><dd className={v.me >= 0 ? 'up' : 'down'}>{plus(v.me)}<small> points a week</small></dd></div><div><dt>Their lineup</dt><dd className={v.them >= 0 ? 'up' : 'down'}>{plus(v.them)}<small> points a week</small></dd></div>{title && <div><dt>Your title odds</dt><dd>{Math.round(100 * title[0].title)}%<small> to </small>{Math.round(100 * title[1].title)}%</dd></div>}</dl>
-      <button className="askbar" onClick={() => g.ask(`Judge this trade for me. I send ${names(deal.give, deal.givePicks) || 'nothing'} to ${partner.name} and get ${names(deal.take, deal.takePicks) || 'nothing'}. Market value: I send ${Math.round(v.mine)}, I get ${Math.round(v.theirs)} (${long ? 'dynasty' : 'one-season'} values). My best lineup changes by ${plus(v.me)} points a week, theirs by ${plus(v.them)}. Should I offer it, and what would you counter with?`)}><Icon n="ask" size={18} />Ask Claude about this trade<Icon n="right" size={16} /></button></> : <p className="hint">Tick at least one player on each side.</p>}</div>
+      <button className="askbar" onClick={() => g.ask(`Judge this trade for me. I send ${names(deal.give, deal.givePicks) || 'nothing'} to ${partner.name} and get ${names(deal.take, deal.takePicks) || 'nothing'}. Market value: I send ${Math.round(v.mine)}, I get ${Math.round(v.theirs)} (${long ? 'dynasty' : 'one-season'} values). My best lineup changes by ${plus(v.me)} points a week, theirs by ${plus(v.them)}. Should I offer it, and what would you counter with?`)}><Icon n="ask" size={18} />Ask {g.ai} about this trade<Icon n="right" size={16} /></button></> : <p className="hint">Tick at least one player on each side.</p>}</div>
       <div className="two">{column(me, true)}{column(partner, false)}</div></> : null}
     <p className="hint">{football ? <>Values come from <a href="https://www.fantasycalc.com" target="_blank" rel="noreferrer">FantasyCalc</a>, which reads them from real trades in other leagues. Adding up two smaller players can overrate them, so when a trade is close, the side getting the best player usually wins.</> : `There is no open market of real ${sport.label.toLowerCase()} trades to read, so values here come only from how much each player outscores the free agents.`}</p>
   </div>;

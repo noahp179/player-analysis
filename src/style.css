@@ -341,6 +341,8 @@ dialog.sheet::backdrop{background:#04100a99}
 .body{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:8px 4px 8px 14px;min-height:52px}.body .who{flex:1}.body:hover .who>b{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
 .slotsheet .now{background:var(--sunk)}
 .form label:not(.check){font-weight:650}
+.ai section,.ai form{display:grid;gap:8px;padding-top:14px;border-top:1px solid var(--line)}.ai h3{font-size:16px}.ai .acts{margin-top:4px;flex-wrap:wrap}.ai section>.main,.ai section>.small,.ai form .main{justify-self:start}.ai ol{margin:0;list-style:decimal;padding-left:20px;display:grid;gap:5px}
+.ai .linked{display:flex;justify-content:space-between;align-items:center;gap:12px}.ai .copied{color:var(--up);font-weight:650}
 .form input#apikey{width:100%;height:46px;border-radius:11px;border:1px solid var(--line);background:var(--card);padding:0 14px}
 .toast{position:fixed;z-index:6;bottom:24px;left:50%;translate:-50%;display:flex;align-items:center;gap:14px;background:var(--ink);color:var(--page);border-radius:12px;padding:4px 6px 4px 18px;font-weight:600;box-shadow:0 8px 28px #0005;animation:pop .18s}
 .toast button{min-height:38px;padding:0 12px;font-weight:750;text-decoration:underline;text-underline-offset:3px}

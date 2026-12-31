@@ -42,6 +42,6 @@ export function Compare() {
       {row('Now', p => <>{where(p)} {p.injury && <Tag p={p} />}</>)}
     </tbody></table></div>
     <div className="cmpfoot">{picks.length < MAX_PICKS && add.length > 0 && <select value="" aria-label="Add a player from your team" onChange={e => g.toggle(e.target.value)}><option value="">Add a player…</option>{add.map(p => <option key={p.id} value={p.id}>{p.name}, {p.pos}</option>)}</select>}
-      {ps.length > 1 && <button className="small main" onClick={() => { g.close(); g.ask(`Compare ${ps.map(p => p.name).join(', ')} for this week. Give the pros and cons of each, then rank them in the order I should start them.`); }}><Icon n="ask" size={18} />Ask Claude to rank them</button>}</div>
+      {ps.length > 1 && <button className="small main" onClick={() => { g.close(); g.ask(`Compare ${ps.map(p => p.name).join(', ')} for this week. Give the pros and cons of each, then rank them in the order I should start them.`); }}><Icon n="ask" size={18} />Ask {g.ai} to rank them</button>}</div>
   </div>;
 }
