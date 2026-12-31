@@ -305,6 +305,6 @@ dialog.sheet::backdrop{background:#04100a99}
   .line,.bench .line{grid-template-columns:42px minmax(165px,1.1fr) 50px 132px 58px minmax(170px,1.1fr);gap:0 8px;padding-inline:12px}
   .cmpbox .mini{display:block}.tray{margin-inline:18px}
 }
-@container work (max-width:840px){.data :is(th,td){padding-inline:7px}}
+@container work (max-width:840px){.c-bust{display:none}.data :is(th,td){padding-inline:7px}}
 @container work (max-width:780px){.c-own,.c-bust,.c-espn,.c-avg{display:none}.data td.c-season{min-width:120px}.data .c-next{white-space:normal;max-width:110px}.data :is(th,td){padding-inline:8px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
