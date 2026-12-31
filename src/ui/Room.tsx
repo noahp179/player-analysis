@@ -17,16 +17,18 @@ interface RawDraft { draft_id: string; type: string; status: string; season: str
 interface RawPick { pick_no: number; draft_slot: number; player_id: string; is_keeper?: boolean | null; metadata: { first_name: string; last_name: string; position: string; team?: string } }
 const V1 = 'https://api.sleeper.app/v1';
 export const draftId = (t: string) => /draft\/nfl\/(\d{6,})/.exec(t)?.[1] ?? /^\s*(\d{15,})\s*$/.exec(t)?.[1];
+/** Sleeper's servers can hand out a saved copy that is minutes old. A new address each time gets the current one. */
+const fresh = <T,>(path: string) => get<T>(`${V1}/draft/${path}?t=${Date.now()}`);
 const NFL = { sport: 'nfl' } as World;
 const face = (c: { id: string; name: string; pos: string; team: string }) => ({ ...c, elig: [c.pos], games: 0, proj: 0, projSource: 'none', hist: [], future: [] }) as Player;
 const SLOTS: [string, string][] = [['slots_qb', 'QB'], ['slots_rb', 'RB'], ['slots_wr', 'WR'], ['slots_te', 'TE'], ['slots_wr_rb', 'WRRB_FLEX'], ['slots_wr_te', 'REC_FLEX'], ['slots_flex', 'FLEX'], ['slots_super_flex', 'SUPER_FLEX'], ['slots_k', 'K'], ['slots_def', 'DEF']];
 
 async function readDraft(id: string, user?: string): Promise<Plan> {
-  const d = await get<RawDraft | null>(`${V1}/draft/${id}`).catch(() => null);
+  const d = await fresh<RawDraft | null>(id).catch(() => null);
   if (!d) throw new Error('Sleeper has no draft at that link. Copy it again from the draft page.');
   if (d.type === 'auction') throw new Error('That is an auction. The draft room only covers snake and straight drafts.');
   const s = d.settings, slots = SLOTS.flatMap(([k, n]) => Array<string>(s[k] ?? 0).fill(n)), kind = d.metadata?.scoring_type ?? 'ppr', rosters = d.slot_to_roster_id ?? {}, seatOf = new Map(Object.entries(rosters).map(([k, v]) => [v, +k]));
-  const [users, traded] = await Promise.all([d.league_id ? get<{ user_id: string; display_name: string; metadata?: { team_name?: string } | null }[]>(`${V1}/league/${d.league_id}/users`).catch(() => []) : [], get<{ round: number; roster_id: number; owner_id: number }[]>(`${V1}/draft/${id}/traded_picks`).catch(() => [])]);
+  const [users, traded] = await Promise.all([d.league_id ? get<{ user_id: string; display_name: string; metadata?: { team_name?: string } | null }[]>(`${V1}/league/${d.league_id}/users`).catch(() => []) : [], fresh<{ round: number; roster_id: number; owner_id: number }[]>(`${id}/traded_picks`).catch(() => [])]);
   const names: Record<number, string> = {}; for (const u of users) { const k = d.draft_order?.[u.user_id]; if (k) names[k] = u.metadata?.team_name || u.display_name; }
   const moved: Record<number, number> = {}, shape = { teams: s.teams, reversal: s.reversal_round, type: d.type };
   for (const t of traded) { const from = seatOf.get(t.roster_id), to = seatOf.get(t.owner_id); if (from && to && from !== to) for (let k = 1; k <= s.teams; k++) { const no = (t.round - 1) * s.teams + k; if (slotAt(no, shape) === from) moved[no] = to; } }
@@ -41,7 +43,7 @@ export function Room({ league, draft, onBack }: { league?: RoomLeague; /** A dra
   const follow = async (id: string) => { setBusy(true); setErr(''); try { setPlan(await readDraft(id, league?.userId)); } catch (e) { setErr(e instanceof TypeError ? 'Could not reach Sleeper. Check your internet connection.' : (e as Error).message); } setBusy(false); };
   useEffect(() => { if (draft) void follow(draft); }, [draft]);
   const leave = () => { parked = undefined; setPlan(undefined); };
-  return plan ? <Board key={plan.live ?? 'practice'} plan={plan} first={plan.live ? [] : first} setSeat={seat => setPlan({ ...plan, seat })} park={picks => { parked = { league: league?.id, plan, picks }; }} leave={leave} /> : <Lobby league={league} busy={busy} err={err} follow={follow} practice={p => { parked = undefined; first.length = 0; setPlan(p); }} onBack={onBack} />;
+  return plan ? <Board key={plan.live ?? 'practice'} plan={plan} first={plan.live ? [] : first} setSeat={seat => setPlan({ ...plan, seat })} reload={() => { if (plan.live) readDraft(plan.live, league?.userId).then(p => setPlan(o => o && { ...p, seat: p.seat || o.seat }), () => { /* keep what we have */ }); }} park={picks => { parked = { league: league?.id, plan, picks }; }} leave={leave} /> : <Lobby league={league} busy={busy} err={err} follow={follow} practice={p => { parked = undefined; first.length = 0; setPlan(p); }} onBack={onBack} />;
 }
 
 function Lobby({ league, busy, err, follow, practice, onBack }: { league?: RoomLeague; busy: boolean; err: string; follow: (id: string) => void; practice: (p: Plan) => void; onBack?: () => void }) {
@@ -66,13 +68,13 @@ function Lobby({ league, busy, err, follow, practice, onBack }: { league?: RoomL
 }
 
 const gauss = () => Math.sqrt(-2 * Math.log(Math.random() || 1e-9)) * Math.cos(6.283185 * Math.random());
-function Board({ plan, first, setSeat, park, leave }: { plan: Plan; first: Taken[]; setSeat: (n: number) => void; park: (p: Taken[]) => void; leave: () => void }) {
+function Board({ plan, first, setSeat, reload, park, leave }: { /** Reads the draft's setup again, since the order is often set just before it starts. */ reload: () => void; plan: Plan; first: Taken[]; setSeat: (n: number) => void; park: (p: Taken[]) => void; leave: () => void }) {
   const [m, setM] = useState<Market>(), [file, setFile] = useState<DraftFile>(), [err, setErr] = useState(''), [picks, setPicks] = useState<Taken[]>(first), [lost, setLost] = useState(false), [tab, setTab] = useState<'pick' | 'board'>('pick'), [pos, setPos] = useState(''), [q, setQ] = useState('');
   const shape: Shape = { teams: plan.teams, sf: plan.sf, rec: plan.rec, season: plan.season }, total = plan.teams * plan.rounds, { live, seat } = plan;
   useEffect(() => { let on = true; Promise.all([market(shape), drafts()]).then(([a, b]) => { if (on) { setM(a); setFile(b); } }, e => on && setErr((e as Error).message)); return () => { on = false; }; }, []);
   // Live: ask Sleeper for the picks every three seconds until the draft ends.
-  useEffect(() => { if (!live) return; let on = true, t = 0; const look = async () => {
-    try { const raw = await get<RawPick[]>(`${V1}/draft/${live}/picks`); if (!on) return; setLost(false); setPicks(old => raw.length === old.length && raw.at(-1)?.player_id === old.at(-1)?.id ? old : raw.map(p => ({ no: p.pick_no, id: p.player_id, name: `${p.metadata.first_name} ${p.metadata.last_name}`, pos: p.metadata.position, team: p.metadata.team ?? '', kept: !!p.is_keeper }))); if (raw.length >= total) return; } catch { if (on) setLost(true); }
+  useEffect(() => { if (!live) return; let on = true, t = 0, idle = 0; const look = async () => {
+    try { const raw = await fresh<RawPick[]>(`${live}/picks`); if (!on) return; if (!raw.length && ++idle % 4 === 0) reload(); setLost(false); setPicks(old => raw.length === old.length && raw.at(-1)?.player_id === old.at(-1)?.id ? old : raw.map(p => ({ no: p.pick_no, id: p.player_id, name: `${p.metadata.first_name} ${p.metadata.last_name}`, pos: p.metadata.position, team: p.metadata.team ?? '', kept: !!p.is_keeper }))); if (raw.length >= total) return; } catch { if (on) setLost(true); }
     if (on) t = window.setTimeout(look, 3000); }; void look(); return () => { on = false; clearTimeout(t); }; }, [live]);
 
   const owner = (no: number) => plan.moved[no] ?? slotAt(no, plan), need = useMemo(() => needs(plan.slots, plan.bench), [plan]), year = file ? Math.max(...Object.keys(file.curves).map(Number)) : 0, value = (s: number) => file ? s > 220 ? 0 : curve(file, year, plan.format, s) : 0;
