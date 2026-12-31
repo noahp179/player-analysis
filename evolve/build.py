@@ -16,7 +16,7 @@ e=e[e.pg.isin(want)];e['p']=e.pg.map(want);e['scrape_date']=pd.to_datetime(e.scr
 E={p:dict(tuple(x.groupby('scrape_date'))) for p,x in e.groupby('p')}
 print({p:len(x) for p,x in E.items()})
 inj={}
-for y in range(2020,2027):
+for y in range(2018,2027):
     for r in pd.read_csv(D+f'inj_{y}.csv').itertuples():
         inj[(y,r.week,plain(str(r.full_name)))]=(r.report_status,r.practice_status)
 H=collections.defaultdict(list);AL=collections.defaultdict(list);rows=[]   # H: id-> (season,week,pts,proj,use)
