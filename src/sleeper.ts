@@ -245,3 +245,12 @@ export async function pastProjections(w: World, p: Player): Promise<Record<numbe
   const raw = await get<Record<string, { stats: Stats } | { stats: Stats }[] | null>>(`${V2}/projections/${w.sport}/player/${p.id}?season_type=regular&season=${w.season}&grouping=week`);
   return Object.fromEntries(Object.entries(raw ?? {}).filter(([, v]) => v).map(([k, v]) => [+k, (Array.isArray(v) ? v : [v!]).reduce((t, x) => t + score(x.stats, w.league.scoring), 0)]));
 }
+
+export interface LeagueDraft { format: 'r' | 'k' | 'd'; season: number; picks: { no: number; round: number; team: number; name: string; pos: string; id: string; kept: boolean }[] }
+/** This league's own draft, most recent first when it held more than one. */
+export async function loadDraft(w: World): Promise<LeagueDraft | null> {
+  const [league, all] = await Promise.all([readLeague(w.league.id), get<{ draft_id: string; season: string; status: string }[]>(`${V1}/league/${w.league.id}/drafts`)]);
+  const d = all.find(x => x.status === 'complete'); if (!d) return null;
+  const raw = await get<{ pick_no: number; round: number; roster_id: number | null; player_id: string; is_keeper?: boolean | null; metadata: { first_name: string; last_name: string; position: string } }[]>(`${V1}/draft/${d.draft_id}/picks`);
+  return { format: (['r', 'k', 'd'] as const)[(league.settings as Record<string, number> | undefined)?.type ?? 0] ?? 'r', season: +d.season, picks: raw.map(p => ({ no: p.pick_no, round: p.round, team: p.roster_id ?? 0, name: `${p.metadata.first_name} ${p.metadata.last_name}`, pos: p.metadata.position, id: p.player_id, kept: !!p.is_keeper })) };
+}

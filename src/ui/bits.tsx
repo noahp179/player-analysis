@@ -27,6 +27,9 @@ const PATHS: Record<string, ReactNode> = {
   right: <path d="m9 5 7 7-7 7" />, left: <path d="m15 5-7 7 7 7" />, down: <path d="m5 9 7 7 7-7" />,
   x: <path d="M6 6l12 12M18 6 6 18" />, check: <path d="m5 12.5 4.5 4.5L19 7.5" />, send: <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" />,
   plus: <path d="M12 5v14M5 12h14" />,
+  watchlist: <path d="m12 4 2.450 5.070 5.550.780-4.020 3.910.970 5.540L12 16.650 7.050 19.300l.970-5.540L4 9.850l5.550-.780z" />,
+  draft: <path d="M7 4.500h10A1.500 1.500 0 0 1 18.500 6v13a1.500 1.500 0 0 1-1.500 1.500H7A1.500 1.500 0 0 1 5.500 19V6A1.500 1.500 0 0 1 7 4.500zM9 9h6M9 12.500h6M9 16h3.500" />,
+  prospects: <path d="M12 5 3 9l9 4 9-4zM6.500 11v4.500c1.500 1.500 3.300 2.200 5.500 2.200s4-.700 5.500-2.200V11" />,
   into: <path d="M4 12h15M13 6l6 6-6 6" />,
 };
 export const Icon = ({ n, size = 24 }: { n: string; size?: number }) => <svg className="icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{PATHS[n]}</svg>;
@@ -36,13 +39,14 @@ export const photos = new Map<string, string>();
 const CDN = 'https://sleepercdn.com', broken = new Set<string>();
 const photo = (p: Player, w: World) => __ARTIFACT__ ? photos.get(`${w.sport}/${p.id}`) : p.pos === 'DEF' ? `${CDN}/images/team_logos/${w.sport}/${p.id.toLowerCase()}.png` : w.sport === 'clubsoccer:epl' ? undefined : `${CDN}/content/${w.sport}/players/thumb/${p.id}.jpg`;
 
-/** A player's photo on their team's color. Falls back to initials. */
-export function Face({ p, w, size = 48, cut }: { p: Player; w: World; size?: number; cut?: boolean }) {
-  const [, redo] = useState(0), src = photo(p, w), ok = src && !broken.has(src);
-  return <span className={`face ${cut ? 'cut' : ''} ${p.pos === 'DEF' ? 'logo' : ''}`} style={{ width: cut ? undefined : size, height: size, fontSize: size * (cut ? .5 : .36), background: cut ? undefined : teamColor(w, p) }} aria-hidden>
-    {ok ? <img src={src} alt="" loading="lazy" onError={() => { broken.add(src); redo(x => x + 1); }} /> : <i>{p.pos === 'DEF' ? p.team : p.name.split(' ').map(x => x[0]).slice(0, 2).join('')}</i>}
+/** A photo on a color. Falls back to initials. */
+export function Mug({ src, name, color, size = 48, cut, logo, text }: { src?: string; name: string; color: string; size?: number; cut?: boolean; logo?: boolean; text?: string }) {
+  const [, redo] = useState(0), ok = src && !broken.has(src);
+  return <span className={`face ${cut ? 'cut' : ''} ${logo ? 'logo' : ''}`} style={{ width: cut ? undefined : size, height: size, fontSize: size * (cut ? .5 : .36), background: cut ? undefined : color }} aria-hidden>
+    {ok ? <img src={src} alt="" loading="lazy" onError={() => { broken.add(src); redo(x => x + 1); }} /> : <i>{text ?? name.split(' ').map(x => x[0]).slice(0, 2).join('')}</i>}
   </span>;
 }
+export const Face = ({ p, w, size, cut }: { p: Player; w: World; size?: number; cut?: boolean }) => <Mug src={photo(p, w)} name={p.name} color={teamColor(w, p)} size={size} cut={cut} logo={p.pos === 'DEF'} text={p.pos === 'DEF' ? p.team : undefined} />;
 export function Tag({ p, brief }: { p: Player; brief?: boolean }) {
   if (isOut(p)) return <span className="tag out">{p.injury}</span>;
   if (p.injury) return <span className="tag maybe" title={p.injury}>{brief ? p.injury[0] : p.injury}</span>;

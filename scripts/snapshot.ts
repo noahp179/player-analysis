@@ -4,6 +4,8 @@ import { loadDemo } from '../src/demo';
 import { expected, pickups, restAvg } from '../src/engine';
 import { pastProjections } from '../src/sleeper';
 import { SPORTS } from '../src/sports';
+import { PROSPECTS } from '../src/models';
+import { readLog } from '../src/college';
 import type { SportKey, Stats, World } from '../src/types';
 
 mkdirSync('dist-artifact/data', { recursive: true });
@@ -28,3 +30,8 @@ for (const s of ['nfl', 'nba', 'clubsoccer:epl'] as SportKey[]) {
   writeFileSync(`dist-artifact/data/${s.replace(/\W/g, '-')}.json`, text);
   console.log(s, Math.round(text.length / 1024) + ' KB');
 }
+
+/* College season stats for the prospects, since that page cannot reach ESPN either. */
+const college = Object.fromEntries(await Promise.all(PROSPECTS.map(async p => [p.id, readLog(await (await fetch(`https://site.web.api.espn.com/apis/common/v3/sports/football/college-football/athletes/${p.id}/gamelog`)).json())])));
+writeFileSync('dist-artifact/data/college.json', JSON.stringify(college));
+console.log('college', Object.keys(college).length);

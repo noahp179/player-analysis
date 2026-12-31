@@ -25,3 +25,7 @@ for sport in ('nfl', 'nba'):
     with ThreadPoolExecutor(12) as pool: got = {i: d for i, d in pool.map(one, w['players']) if d}
     for name, part in (('photos', {i: d for i, d in got.items() if i in first}), ('photos-more', {i: d for i, d in got.items() if i not in first})):
         text = json.dumps(part); open(f'dist-artifact/data/{sport}-{name}.json', 'w').write(text); print(sport, name, len(part), len(text) // 1024, 'KB')
+
+ids = [p['id'] for p in json.load(open('src/data/prospects.json'))['players']]
+with ThreadPoolExecutor(12) as pool: got = {i: d for i, d in pool.map(lambda i: (i, shrink(f'https://a.espncdn.com/i/headshots/college-football/players/full/{i}.png', 230)), ids) if d}
+text = json.dumps(got); open('dist-artifact/data/college-photos.json', 'w').write(text); print('college photos', len(got), len(text) // 1024, 'KB')

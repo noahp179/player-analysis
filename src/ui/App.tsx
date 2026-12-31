@@ -3,19 +3,27 @@ import type { SportKey, World } from '../types';
 import { SPORTS } from '../sports';
 import { applyMove, arrange, locked, moves, optimize, pickups, total, winProb, type Risk } from '../engine';
 import { SYSTEM, accountBrain, context, describe, keyBrain, readKey, saveKey, type Answer, type Brain, type Turn } from '../ai';
+import { collegeKey, useWatch } from '../watch';
+import { PROSPECTS, describeCollege } from '../models';
+import { seed, type Bio } from '../college';
 import { loadLeague, readLeague } from '../sleeper';
 import { loadDemo } from '../demo';
 import { Compare, Tray } from './Compare';
-import { GameCtx, type DialogKey, type Game, type Seats, type View, MAX_PICKS } from './game';
+import { GameCtx, type DialogKey, type Game, type Other, type Seats, type View, MAX_PICKS } from './game';
 import { Ask } from './Ask';
 import { Connect, type OnLeague } from './Connect';
 import { PlayerSheet } from './PlayerSheet';
 import { SlotSheet } from './Slot';
 import { Pickups, Players } from './Tables';
 import { Art, Week } from './Week';
+import { Draft, PickSheet } from './Draft';
+import { CollegeSheet, Prospects } from './Prospects';
+import { Watchlist } from './Watchlist';
 import { Icon, Sheet, last, pct, photos } from './bits';
 
-const VIEWS: [View, string][] = [['week', 'This week'], ['pickups', 'Pickups'], ['players', 'Players']];
+const VIEWS: [View, string][] = [['week', 'This week'], ['pickups', 'Pickups'], ['players', 'Players'], ['watchlist', 'Watchlist'], ['draft', 'Draft'], ['prospects', 'Prospects']];
+/** The draft and prospect models only cover football. */
+const viewsFor = (s: SportKey) => s === 'nfl' ? VIEWS : VIEWS.slice(0, 4);
 const viewFromHash = (): View => VIEWS.find(([v]) => v === location.hash.slice(1))?.[0] ?? 'week';
 const saved = (k: string) => { try { return localStorage.getItem(k) ?? ''; } catch { return ''; } };
 const save = (k: string, v: string) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch { /* fine without it */ } };
@@ -26,6 +34,7 @@ async function loadSaved(s: SportKey, tick: () => void): Promise<World> {
   const get = (f: string) => fetch(`data/${f}.json`).then(r => { if (!r.ok) throw new Error('This page’s saved data did not load. Reload to try again.'); return r.json(); });
   const put = (o: Record<string, string>) => { for (const id in o) photos.set(`${s}/${id}`, o[id]); tick(); };
   if (s === 'clubsoccer:epl') return get(file(s)); // Sleeper has no soccer photos
+  if (s === 'nfl') void Promise.all([get('college').then(seed), get('college-photos').then(o => { for (const id in o) photos.set(`cfb/${id}`, o[id]); })]).then(tick, () => { /* stats and photos stay blank */ });
   const [w] = await Promise.all([get(file(s)), get(`${file(s)}-photos`).then(put, () => { /* initials instead */ })]);
   void get(`${file(s)}-photos-more`).then(put, () => {});
   return w as World;
@@ -77,7 +86,8 @@ function ClaudeSheet({ brain, onKey }: { brain: Brain | null; onKey: (k: string,
 }
 
 function Main({ world, brain, error, onDemo, onLeague, refresh, leave, onKey }: { world: World; brain: Brain | null; error: string; onDemo: (s: SportKey) => void; onLeague: OnLeague; refresh: () => void; leave: () => void; onKey: (k: string, r: boolean) => void }) {
-  const [view, setView] = useState<View>(viewFromHash), [risk, setRisk] = useState<Risk>('balanced'), [dialog, setDialog] = useState<DialogKey>(), [tab, setTab] = useState<'player' | 'ask'>('player'), [picked, setPicked] = useState<{ id: string; vs?: string }>(), [picks, setPicks] = useState<string[]>([]);
+  const [view0, setView] = useState<View>(viewFromHash), [risk, setRisk] = useState<Risk>('balanced'), [dialog, setDialog] = useState<DialogKey>(), [tab, setTab] = useState<'player' | 'ask'>('player'), [picked, setPicked] = useState<{ id: string; vs?: string }>(), [picks, setPicks] = useState<string[]>([]), [other, setOther] = useState<Other>(), watched = useWatch(), [superflex, setSuperflex] = useState(() => world.league.slots.includes('SUPER_FLEX'));
+  const views = viewsFor(world.sport), view = views.some(([v]) => v === view0) ? view0 : 'week';
   const real = world.teams.find(t => t.rosterId === world.me)!, set = useMemo<Seats>(() => world.league.slots.map((_, i) => real.starters[i] || null), [world]), sport = SPORTS[world.sport];
   const slot = `fm.plan.${world.league.id}.${world.sport}.${world.season}.${world.week}`;
   // A saved plan only holds while the lineup it was made from is still the one set in Sleeper, and nobody in it has changed teams or locked.
@@ -105,7 +115,10 @@ function Main({ world, brain, error, onDemo, onLeague, refresh, leave, onKey }: 
     setTurns(next); setBusy(true); setErr(''); setLive('');
     // Full detail on anyone named who is not already in the league summary.
     const intro = context(w, risk), named = Object.values(w.players).filter(p => next.some(t => t.content.includes(p.name)) && !intro.includes(`${p.name} (`)).slice(0, 6);
-    const sent: Turn[] = next.map((t, i) => ({ role: t.role, content: i ? t.content : `${intro}${named.length ? `\n<players_in_question>\n${named.map(p => describe(w, p)).join('\n')}\n</players_in_question>` : ''}\n\n${t.content}` }));
+    const kids = world.sport !== 'nfl' ? [] : [...new Map([...PROSPECTS, ...watched.flatMap(x => x.bio ?? []), ...(other?.kind === 'college' ? [other.bio] : [])].map((b: Bio) => [b.id, b])).values()].filter(b => next.some(t => t.content.includes(b.name)) || (/watch ?list/i.test(text) && watched.some(x => x.bio?.id === b.id))).slice(0, 12);
+    const eyes = watched.filter(x => x.key.startsWith(`${world.sport}/`)).map(x => w.players[x.key.slice(world.sport.length + 1)]).filter(Boolean);
+    const extra = `${kids.length ? `\n<college_players>\n${kids.map(describeCollege).join('\n')}\n</college_players>` : ''}${eyes.length ? `\n<watchlist>\n${eyes.map(p => p.name).join(', ')}\n</watchlist>` : ''}`;
+    const sent: Turn[] = next.map((t, i) => ({ role: t.role, content: i ? t.content : `${intro}${named.length ? `\n<players_in_question>\n${named.map(p => describe(w, p)).join('\n')}\n</players_in_question>` : ''}${extra}\n\n${t.content}` }));
     const ctl = stop.current = new AbortController();
     try { const a: Answer = await b.ask({ system: SYSTEM, turns: sent, web: news && b.web, onText: t => !ctl.signal.aborted && setLive(t), signal: ctl.signal }); if (ctl.signal.aborted) return; if (!a.text.trim()) throw new Error('Claude sent back an empty answer. Try again.'); setTurns([...next, { role: 'assistant', content: a.text, a }]); }
     catch (e) { if (ctl.signal.aborted) return; setErr(`${(e as Error).message}`); setTurns(turns); }
@@ -117,7 +130,9 @@ function Main({ world, brain, error, onDemo, onLeague, refresh, leave, onKey }: 
   const g: Game = {
     w, me, opp, sport, plan, set, theirs, best, mv, todo, ups, risk, setRisk, go, open, close, brain, ask,
     picks, clearPicks: () => setPicks([]), toggle: id => setPicks(l => l.includes(id) ? l.filter(x => x !== id) : l.length < MAX_PICKS ? [...l, id] : l),
-    sel, player: (p, vs) => { if (p) { setPicked({ id: p.id, vs: vs?.id }); setTab('player'); close(); } },
+    sel, player: (p, vs) => { if (p) { setOther(undefined); setPicked({ id: p.id, vs: vs?.id }); setTab('player'); close(); } },
+    college: bio => { setOther({ kind: 'college', bio }); setTab('player'); }, draftPick: p => { setOther({ kind: 'pick', ...p }); setTab('player'); },
+    shown: other ? other.kind === 'pick' ? other.key : collegeKey(other.bio.id) : sel.id, superflex, setSuperflex,
     apply: m => { setPlan(applyMove(w, plan, m, best), `${last(m.in)} in${m.out ? `, ${last(m.out)} out` : ''}`); close(); },
     applyAll: () => setPlan(best.ids, 'Best lineup set'),
     seat: (i, p) => { const out = plan[i], ids = plan.filter((x): x is string => !!x && x !== out).concat(p.id), next = plan.map((x, k) => k === i ? p.id : x); setPlan(arrange(w, ids, next) ?? next, `${last(p)} in${out ? `, ${last(w.players[out])} out` : ''}`); close(); },
@@ -132,13 +147,13 @@ function Main({ world, brain, error, onDemo, onLeague, refresh, leave, onKey }: 
     if (typing) return;
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) { e.preventDefault(); undo(); return; }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (VIEWS[+e.key - 1]) go(VIEWS[+e.key - 1][0]);
-    else if (e.key === '/') { e.preventDefault(); go('players'); requestAnimationFrame(() => document.getElementById('find')?.focus()); }
+    if (views[+e.key - 1]) e.preventDefault(), go(views[+e.key - 1][0]);
+    else if (e.key === '/') { e.preventDefault(); if (!document.querySelector('main #find')) go('players'); requestAnimationFrame(() => document.getElementById('find')?.focus()); }
     else if (e.key === 'c') { e.preventDefault(); setTab('ask'); requestAnimationFrame(() => document.getElementById('question')?.focus()); }
     else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !el.closest('.dock')) {
       const all = [...document.querySelectorAll<HTMLElement>('main [data-pid]:not(.foe)')]; if (!all.length) return;
       e.preventDefault();
-      const at = all.findIndex(x => x.dataset.pid === sel.id), n = all[Math.max(0, Math.min(all.length - 1, at < 0 ? 0 : at + (e.key === 'ArrowDown' ? 1 : -1)))];
+      const at = all.findIndex(x => x.dataset.pid === g.shown), n = all[Math.max(0, Math.min(all.length - 1, at < 0 ? 0 : at + (e.key === 'ArrowDown' ? 1 : -1)))];
       n.click(); n.focus();
     }
   };
@@ -148,13 +163,13 @@ function Main({ world, brain, error, onDemo, onLeague, refresh, leave, onKey }: 
     <aside className="rail">
       <button className="league" onClick={() => open({ kind: 'menu' })}><span><b>{w.league.name}</b><small>{sport.label}, week {w.week}</small></span><Icon n="down" size={16} /></button>
       {w.source === 'demo' && <button className="main join-cta" onClick={() => open({ kind: 'connect' })}>Connect my league</button>}
-      <nav aria-label="Main">{VIEWS.map(([v, l], i) => <a key={v} href={`#${v}`} aria-current={view === v ? 'page' : undefined} onClick={e => { e.preventDefault(); go(v); }}><Icon n={v === 'week' ? 'team' : v} size={21} />{l}{v === 'week' && mv.length > 0 ? <i aria-label={`${mv.length} swaps to make`}>{mv.length}</i> : <kbd>{i + 1}</kbd>}</a>)}</nav>
+      <nav aria-label="Main">{views.map(([v, l], i) => <a key={v} href={`#${v}`} aria-current={view === v ? 'page' : undefined} onClick={e => { e.preventDefault(); go(v); }}><Icon n={v === 'week' ? 'team' : v} size={21} />{l}{v === 'week' && mv.length > 0 ? <i aria-label={`${mv.length} swaps to make`}>{mv.length}</i> : <kbd>{i + 1}</kbd>}</a>)}</nav>
       <dl><div><dt>Next player</dt><dd><kbd>↑</kbd><kbd>↓</kbd></dd></div><div><dt>Find a player</dt><dd><kbd>/</kbd></dd></div><div><dt>Ask Claude</dt><dd><kbd>C</kbd></dd></div><div><dt>Undo a swap</dt><dd><kbd>{mod}Z</kbd></dd></div></dl>
     </aside>
-    <main key={view}>{error && <p className="err" role="alert">{error}</p>}{view === 'week' ? <Week /> : view === 'pickups' ? <Pickups /> : <Players />}{picks.length > 0 && <Tray />}</main>
+    <main key={view}>{error && <p className="err" role="alert">{error}</p>}{view === 'week' ? <Week /> : view === 'pickups' ? <Pickups /> : view === 'players' ? <Players /> : view === 'watchlist' ? <Watchlist /> : view === 'draft' ? <Draft /> : <Prospects />}{picks.length > 0 && <Tray />}</main>
     <aside className="dock" aria-label="Details">
-      <div className="tabs" role="tablist"><button role="tab" aria-selected={tab === 'player'} onClick={() => setTab('player')}>{w.players[sel.id]?.name ?? 'Player'}</button><button role="tab" aria-selected={tab === 'ask'} onClick={() => setTab('ask')}><Icon n="ask" size={18} />Claude{busy && <i className="spin tiny" />}</button></div>
-      {tab === 'player' ? w.players[sel.id] && <div className="dock-body" key={sel.id}><PlayerSheet key={`${sel.id}${sel.vs ?? ''}`} id={sel.id} vs={sel.vs} /></div> : <Ask />}
+      <div className="tabs" role="tablist"><button role="tab" aria-selected={tab === 'player'} onClick={() => setTab('player')}>{other ? other.kind === 'pick' ? other.pick.n : other.bio.name : w.players[sel.id]?.name ?? 'Player'}</button><button role="tab" aria-selected={tab === 'ask'} onClick={() => setTab('ask')}><Icon n="ask" size={18} />Claude{busy && <i className="spin tiny" />}</button></div>
+      {tab === 'player' ? other ? <div className="dock-body" key={g.shown}>{other.kind === 'pick' ? <PickSheet key={other.format} pick={other.pick} format={other.format} at={other.at} /> : <CollegeSheet b={other.bio} />}</div> : w.players[sel.id] && <div className="dock-body" key={sel.id}><PlayerSheet key={`${sel.id}${sel.vs ?? ''}`} id={sel.id} vs={sel.vs} /></div> : <Ask />}
     </aside>
     {toast && !dialog && <div className={`toast ${picks.length ? 'above' : ''}`} role="status"><span>{toast}</span><button onClick={undo}>Undo</button></div>}
     {dialog && <Sheet wide={dialog.kind === 'compare'} label={dialog.kind === 'compare' ? 'Compare players' : dialog.kind === 'slot' ? 'Change player' : dialog.kind === 'menu' ? 'League' : dialog.kind === 'connect' ? 'Connect a league' : 'Claude'} onClose={() => { waiting.current = ''; close(); }}>

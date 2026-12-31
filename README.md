@@ -2,11 +2,20 @@
 
 A computer app for fantasy sports, built for screens 1280 pixels and wider. Connect a Sleeper league and it shows the swaps worth making, lets you try them with one click or a drag, and tells you what they do to your chance of winning. It also ranks pickups and keeps a full breakdown of any player docked beside your lineup.
 
-Keys: `1` `2` `3` switch screens, `↑` `↓` step through players, `/` finds a player, `C` asks Claude, and Ctrl or ⌘ `Z` undoes a swap.
+Keys: `1` to `6` switch screens, `↑` `↓` step through players, `/` finds a player, `C` asks Claude, and Ctrl or ⌘ `Z` undoes a swap.
 
 Football, basketball, hockey, baseball and Premier League soccer all run on the same engine. The sport's roster slots, stats and labels live in [`src/sports.ts`](src/sports.ts).
 
 This week lists each player's pros and cons, worked out in `scout` in [`src/engine.ts`](src/engine.ts). Tick up to five players anywhere in the app to compare them side by side.
+
+## Watchlist, Draft and Prospects
+
+- **Watchlist**: star any player in the app, or search for any college football player. The list is saved in the browser.
+- **Draft**: grades your league's own draft and every commonly drafted player since 2014. The method and its backtest live in `draft/` (pull request 1).
+- **Prospects**: projects the 2027 college class through five NFL seasons. The method and its backtest live in `prospects/` (pull request 2). It only tied ESPN's board on past classes.
+- **College stats** come straight from ESPN's site feeds in [`src/college.ts`](src/college.ts), with no key. The app checks when a screen opens, when you come back to the window, every 10 minutes, and every 90 seconds while a listed player's team is playing.
+
+`src/data/` holds the two models' output. Rebuild it with `python3 scripts/models.py <prospects/data> <draft/page> <date>` after rerunning them. Redo the prospects after the January entry deadline and again after the April draft.
 
 ## Run it
 
@@ -38,6 +47,7 @@ The lineup, odds and reasons are calculated in the app and need no AI. Claude ad
 
 ## Limits
 
+- ESPN's feeds are undocumented and could change or stop. The app then keeps showing the last stats it saved, with their time.
 - `api.sleeper.com` projections and stats are what Sleeper's own app uses, but they are not in its public docs and could change.
 - Only football has been backtested. Other sports use reasonable guesses for spread.
 - Basketball and hockey weeks are totalled across games. Lock-in style leagues are not modelled.

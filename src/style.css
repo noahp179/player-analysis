@@ -1,6 +1,6 @@
 :root{
   --field:#0e4a34;--deep:#0a3526;--accent:#ff7a3d;--on-accent:#1d0d04;
-  --page:#f3f5f1;--card:#fff;--sunk:#e9ede7;--ink:#12201a;--dim:#55645c;--line:#dfe5dd;--up:#0b6e45;--down:#b3361b;--c1:#07704a;--c2:#e56a28;--focus:#0b6e45;
+  --page:#f3f5f1;--card:#fff;--sunk:#e9ede7;--ink:#12201a;--dim:#55645c;--line:#dfe5dd;--up:#0b6e45;--down:#b3361b;--c1:#07704a;--c2:#e56a28;--focus:#0b6e45;--star:#d99a00;
   --shadow:0 1px 2px #0a24180f,0 6px 20px #0a241812;--r:14px;
   color-scheme:light;font-family:'Archivo Variable',system-ui,sans-serif;font-size:15px;line-height:1.4;color:var(--ink);background:var(--page);
 }
@@ -176,6 +176,29 @@ dialog.sheet.big{width:min(1180px,calc(100vw - 48px))}
 .search input{flex:1;min-width:0;height:40px;border:0;background:none;outline:0;color:var(--ink)}.search:focus-within{border-color:var(--focus);box-shadow:0 0 0 1px var(--focus)}
 input::placeholder{color:var(--dim);opacity:1}
 
+/* Watchlist, draft and prospects */
+.star{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:32px;min-height:32px;border-radius:9px;color:var(--dim);font-weight:600;font-size:14px;flex:none}
+.star:hover{color:var(--ink)}.star.on{color:var(--ink)}.star.on .icon{fill:var(--star);stroke:var(--star)}
+.data .c-star{width:44px;padding:0 10px 0 0}.data .c-star .star{margin-left:auto}
+.tools{display:flex;gap:18px;background:var(--card);padding:0 16px 10px}
+.fair{background:var(--card);border-left:3px solid var(--star);border-radius:0 11px 11px 0;padding:10px 14px;font-size:14px;color:var(--dim);max-width:none;text-wrap:pretty}.fair b{color:var(--ink)}
+.synced{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;color:var(--dim);min-height:36px}.synced .more{font-size:13.5px;margin-left:4px}
+.filters .synced{margin-left:auto}
+.nth{display:inline-block;min-width:22px;font-size:13px}
+.hits{margin-top:10px}.hits .row{padding-right:14px}
+.grade{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:7px;font-weight:800;font-size:14px;background:var(--sunk);color:var(--ink)}
+.gA{background:#0b6e45;color:#fff}.gB{background:color-mix(in srgb,#0b6e45 24%,var(--card))}.gD{background:color-mix(in srgb,#b3361b 24%,var(--card))}.gF{background:#b3361b;color:#fff}
+.grades div{display:grid;justify-items:center;align-content:space-between;min-height:48px}.grades .grade{color:inherit;width:28px;height:28px;font-size:16px}.grades .gA,.grades .gF{color:#fff}
+.sim :is(th,td){padding-inline:0 8px}.sim :is(th,td):first-child{padding-left:12px;white-space:normal}
+.whisk{stroke:var(--ink);stroke-width:1.5;fill:none}
+.odds5{margin:12px 0}.odds5 caption{text-align:left;font-weight:650;padding-bottom:4px;font-size:14px}.odds5 :is(th,td){text-align:center!important;padding:6px 4px}.odds5 td{font-weight:700}
+.next-game{margin-bottom:6px;font-weight:600}
+.news{display:grid;gap:10px}.news small{display:block;color:var(--dim)}
+.cmp input[type=number]{width:74px;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--card);padding:0 8px;font-weight:600}
+.filters.tight{margin-top:10px}
+.data td.c-season{white-space:normal;min-width:150px;line-height:1.3;text-wrap:balance}
+.data td.c-season,.data td.c-next,.data td.c-by,.data td.c-team{font-size:14px}
+
 /* Side panel */
 .dock{background:var(--page);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0;min-width:0}
 .tabs{flex:none;display:grid;grid-template-columns:minmax(0,1fr) auto;background:var(--card);border-bottom:1px solid var(--line);padding:0 8px}
@@ -282,5 +305,6 @@ dialog.sheet::backdrop{background:#04100a99}
   .line,.bench .line{grid-template-columns:42px minmax(165px,1.1fr) 50px 132px 58px minmax(170px,1.1fr);gap:0 8px;padding-inline:12px}
   .cmpbox .mini{display:block}.tray{margin-inline:18px}
 }
-@container work (max-width:780px){.c-own{display:none}.data :is(th,td){padding-inline:8px}}
+@container work (max-width:840px){.data :is(th,td){padding-inline:7px}}
+@container work (max-width:780px){.c-own,.c-bust,.c-espn,.c-avg{display:none}.data td.c-season{min-width:120px}.data .c-next{white-space:normal;max-width:110px}.data :is(th,td){padding-inline:8px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

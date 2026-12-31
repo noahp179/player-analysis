@@ -2,9 +2,13 @@ import { createContext, useContext } from 'react';
 import type { Player, Team, World } from '../types';
 import type { Sport } from '../sports';
 import type { Lineup, Move, Pickup, Risk } from '../engine';
+import type { Bio } from '../college';
+import type { Format, Pick } from '../draft';
 import type { Answer, Brain, Turn } from '../ai';
 
-export type View = 'week' | 'pickups' | 'players';
+export type View = 'week' | 'pickups' | 'players' | 'watchlist' | 'draft' | 'prospects';
+/** Something other than a league player in the side panel. */
+export type Other = { kind: 'college'; bio: Bio } | { kind: 'pick'; key: string; pick: Pick; format: Format; at?: number };
 export type DialogKey = { kind: 'slot'; i: number } | { kind: 'menu' } | { kind: 'connect' } | { kind: 'claude' } | { kind: 'compare' };
 export type Seats = (string | null)[];
 export interface Chat { turns: (Turn & { a?: Answer })[]; live: string; busy: boolean; err: string; news: boolean; setNews: (b: boolean) => void; clear: () => void }
@@ -19,6 +23,10 @@ export interface Game {
   go: (v: View) => void; open: (s: DialogKey) => void; close: () => void;
   /** Shows a player in the side panel, compared with `vs` when given. */
   player: (p?: Player, vs?: Player) => void; sel: { id: string; vs?: string };
+  college: (b: Bio) => void; draftPick: (p: { key: string; pick: Pick; format: Format; at?: number }) => void;
+  /** Which table row the side panel is showing. */
+  shown: string;
+  superflex: boolean; setSuperflex: (b: boolean) => void;
   apply: (m: Move) => void; applyAll: () => void; seat: (i: number, p: Player) => void; reset: () => void;
   /** Players picked to compare side by side, up to MAX_PICKS. */
   picks: string[]; toggle: (id: string) => void; clearPicks: () => void;

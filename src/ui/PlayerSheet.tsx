@@ -4,6 +4,8 @@ import { SPORTS, posName } from '../sports';
 import { beats, expected, isOut, locked, matchup, mean, ord, range, reasons, scout, trends } from '../engine';
 import { pastProjections } from '../sleeper';
 import { teamColor } from '../teams';
+import { proKey } from '../watch';
+import { Star } from './Star';
 import { PickBox } from './Compare';
 import { useGame } from './game';
 import { Face, Icon, Reasons, Tag, day, form, full, game, last, n1, pct, plus, pts, seasonAvg, short, useWidth } from './bits';
@@ -74,10 +76,11 @@ export function PlayerSheet({ id, vs: vs0 }: { id: string; vs?: string }) {
   return <div className="ps">
     <header style={{ background: teamColor(w, p) }}><div><small>{[p.pos, p.team, game(p) && `${game(p)}${p.date ? `, ${day(p.date)}` : ''}`].filter(Boolean).join(' · ')}</small><h2>{p.name}</h2><Tag p={p} />{p.owned != null && !p.injury && <small>Rostered in {Math.round(p.owned)}%</small>}</div><Face p={p} w={w} cut size={148} /></header>
     <div className="verdict"><div><b>{verdict.t}</b>{'s' in verdict && verdict.s && <span>{verdict.s}</span>}</div>{'m' in verdict && verdict.m && <button className="main" onClick={() => g.apply(verdict.m!)}>Swap <b>{plus(verdict.m.gain)}</b></button>}</div>
+    <div className="tools"><Star id={proKey(w.sport, p.id)} name={p.name} label /><PickBox p={p} label /></div>
     <div className="figs"><div><b>{done ? n1(p.actual ?? 0) : pts(p)}</b><span>{done ? 'final' : p.projSource === 'average' ? 'estimated' : 'projected'}</span></div><div><b>{n1(seasonAvg(p))}</b><span>average</span></div><div><b>{n1(form(p))}</b><span>last three</span></div></div>
 
-    <section>{b ? <><div className="head"><h3>{last(p)} against {last(b)}</h3><PickBox p={p} label /></div><Reasons list={reasons(w, p, b)} /></>
-      : <>{(['pros', 'cons'] as const).map((k, i) => <div className="side-why" key={k}><div className="head"><h3>{i ? 'Cons' : 'Pros'}</h3>{!i && <PickBox p={p} label />}</div>{sc[k].length ? <Reasons list={sc[k]} /> : <p className="hint">{i ? 'No red flags in the numbers.' : 'Nothing stands out this week.'}</p>}</div>)}</>}
+    <section>{b ? <><div className="head"><h3>{last(p)} against {last(b)}</h3></div><Reasons list={reasons(w, p, b)} /></>
+      : <>{(['pros', 'cons'] as const).map((k, i) => <div className="side-why" key={k}><div className="head"><h3>{i ? 'Cons' : 'Pros'}</h3></div>{sc[k].length ? <Reasons list={sc[k]} /> : <p className="hint">{i ? 'No red flags in the numbers.' : 'Nothing stands out this week.'}</p>}</div>)}</>}
       {b && expected(b) > 0 && expected(p) > 0 && <p className="odds"><b>{pct(beats(w, p, b))}</b> of the time, {last(p)} outscores {last(b).replace(/\.$/, '')}.</p>}
       <button className="askbar" onClick={() => g.ask(q)}><Icon n="ask" size={20} />{b ? `Ask Claude: ${last(p)} or ${last(b)}?` : `Ask Claude about ${last(p)}`}<Icon n="right" size={18} /></button>
     </section>
