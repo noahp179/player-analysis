@@ -1,0 +1,24 @@
+{
+  "manifest_version": "0.3",
+  "name": "fantasy-master",
+  "display_name": "Fantasy Master",
+  "version": "1.0.0",
+  "description": "Ask Claude about your Sleeper fantasy team: who to start, who to pick up, which trades to make.",
+  "long_description": "Reads your Sleeper leagues and gives Claude the same lineups, pickups, trade values and season odds as the Fantasy Master app. It only reads. It cannot change your league, and it needs no password.",
+  "author": { "name": "Fantasy Master" },
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.mjs",
+    "mcp_config": { "command": "node", "args": ["${__dirname}/server/index.mjs"], "env": { "SLEEPER_USERNAME": "${user_config.username}" } }
+  },
+  "tools": [
+    { "name": "list_leagues", "description": "Lists your leagues" },
+    { "name": "get_my_team", "description": "Best lineup, swaps, opponent and win chance" },
+    { "name": "compare_players", "description": "Looks up or compares players" },
+    { "name": "find_pickups", "description": "Ranks free agents for your team" },
+    { "name": "check_trade", "description": "Judges a trade or suggests fair ones" },
+    { "name": "league_outlook", "description": "Season odds and rivals" }
+  ],
+  "user_config": { "username": { "type": "string", "title": "Sleeper username", "description": "The name you use in Sleeper. No password needed.", "required": true } },
+  "compatibility": { "platforms": ["darwin", "win32"], "runtimes": { "node": ">=20" } }
+}

@@ -6,20 +6,26 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "build:file": "vite build --mode file",
+    "build:file": "npm run build:addon && vite build --mode file",
     "build:artifact": "vite build --mode artifact",
     "preview": "vite preview",
     "test": "vitest run",
     "snapshot": "vite-node scripts/snapshot.ts",
-    "backtest": "vite-node scripts/backtest.ts"
+    "backtest": "vite-node scripts/backtest.ts",
+    "build:addon": "sh scripts/addon.sh",
+    "build:vercel": "npm run build:addon && npm run build && vite build -c vite.server.config.ts --mode http && node scripts/vercel.mjs",
+    "mcp": "vite build -c vite.server.config.ts --mode http --logLevel warn && node scripts/mcp.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
     "@fontsource-variable/archivo": "^6.0.2",
+    "@modelcontextprotocol/server": "^2.6.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "^2.6.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

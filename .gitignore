@@ -4,3 +4,5 @@ dist-artifact
 .env*
 *.log
 dist-file
+dist-server
+.vercel

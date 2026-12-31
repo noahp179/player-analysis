@@ -82,7 +82,7 @@ export function PlayerSheet({ id, vs: vs0 }: { id: string; vs?: string }) {
     <section>{w.offseason ? null : b ? <><div className="head"><h3>{last(p)} against {last(b)}</h3></div><Reasons list={reasons(w, p, b)} /></>
       : <>{(['pros', 'cons'] as const).map((k, i) => <div className="side-why" key={k}><div className="head"><h3>{i ? 'Cons' : 'Pros'}</h3></div>{sc[k].length ? <Reasons list={sc[k]} /> : <p className="hint">{i ? 'No red flags in the numbers.' : 'Nothing stands out this week.'}</p>}</div>)}</>}
       {b && expected(b) > 0 && expected(p) > 0 && <p className="odds"><b>{pct(beats(w, p, b))}</b> of the time, {last(p)} outscores {last(b).replace(/\.$/, '')}.</p>}
-      <button className="askbar" onClick={() => g.ask(q)}><Icon n="ask" size={20} />{b ? `Ask Claude: ${last(p)} or ${last(b)}?` : `Ask Claude about ${last(p)}`}<Icon n="right" size={18} /></button>
+      <button className="askbar" onClick={() => g.ask(q)}><Icon n="ask" size={20} />{b ? `Ask ${g.ai}: ${last(p)} or ${last(b)}?` : `Ask ${g.ai} about ${last(p)}`}<Icon n="right" size={18} /></button>
     </section>
     {expected(p) > 0 && !done && <section><h3>Bad week to good week</h3>
       {[{ p, r, c: 'k1' }, ...(b && expected(b) > 0 ? [{ p: b, r: rb!, c: 'k2' }] : [])].map(x => <div className="range" key={x.p.id}>{b && <span>{short(x.p)}</span>}<em>{n1(x.r.floor)}</em><div className="track"><i className={x.c} style={{ left: at(x.r.floor), right: `calc(100% - ${at(x.r.ceil)})` }} /><u style={{ left: at(x.r.mid) }} /></div><em>{n1(x.r.ceil)}</em></div>)}
