@@ -52,7 +52,7 @@ export function Prospects() {
     { key: 'bust', label: 'Bust', by: p => p.bust, show: p => `${p.bust}%` },
     { key: 'espn', label: 'ESPN', by: p => -(p.rank ?? 999), tip: 'Rank on ESPN’s draft board', show: p => p.rank ?? <Dash /> },
     { key: 'ppg', label: 'PPR a game', by: p => perGame(c.of(p.id)), tip: 'This college season, full PPR', show: p => c.of(p.id)?.games.length ? n1(perGame(c.of(p.id))) : <Dash /> },
-    { key: 'last', label: 'Last game', by: p => lastGame(c.of(p.id))?.pts ?? -1, show: p => { const l = lastGame(c.of(p.id)), live = c.game(p.teamId); if (live?.state === 'in') return <span className="tag live">Playing now</span>; return l ? <>{n1(l.pts)} <span className="dim">{l.home ? 'vs' : 'at'} {l.opp}</span></> : <Dash />; } },
+    { key: 'last', label: 'Last game', by: p => lastGame(c.of(p.id))?.pts ?? -1, show: p => { const l = lastGame(c.of(p.id)), live = c.game(p.teamId); if (live?.state === 'in') { const s = c.live(p.id, p.teamId); return <><span className="tag live">Playing now</span>{s && ` ${n1(s.pts)}`}</>; } return l ? <>{n1(l.pts)} <span className="dim">{l.home ? 'vs' : 'at'} {l.opp}</span></> : <Dash />; } },
     { key: 'star', label: '', show: p => <Star id={collegeKey(p.id)} name={p.name} bio={slim(p)} /> },
   ];
   return <div className="pane"><div className="head"><div><h1>Prospects</h1><p className="hint">The 2027 rookie class, projected through five NFL seasons.</p></div>
@@ -73,14 +73,14 @@ const LOG: Record<string, [string, string][]> = {
 };
 const place = (p: Prospect, sf: boolean) => { const v = (x: Prospect) => sf ? x.sf : x.value; return { all: 1 + PROSPECTS.filter(x => v(x) > v(p)).length, pos: 1 + PROSPECTS.filter(x => x.pos === p.pos && v(x) > v(p)).length }; };
 export function CollegeSheet({ b }: { b: Bio }) {
-  const g = useGame(), c = useCollege([b]), log = c.of(b.id), gs = log?.games ?? [], p = prospect(b.id), next = c.game(b.teamId), [items, setItems] = useState<News[]>([]);
+  const g = useGame(), c = useCollege([b]), log = c.of(b.id), gs = log?.games ?? [], p = prospect(b.id), next = c.game(b.teamId), now = c.live(b.id, b.teamId), [items, setItems] = useState<News[]>([]);
   useEffect(() => { let on = true; if (!__ARTIFACT__) readNews(b.id).then(n => on && setItems(n), () => { /* no news is fine */ }); return () => { on = false; }; }, [b.id]);
   const rank = p && place(p, g.superflex), cols = LOG[b.pos] ?? LOG.WR, avg = perGame(log), known = ['QB', 'RB', 'WR', 'TE'].includes(b.pos);
   return <div className="ps">
     <header style={{ background: schoolColor(b.color) }}><div><small>{[b.pos, b.num && `#${b.num}`, b.school].filter(Boolean).join(' · ')}</small><h2>{b.name}</h2><small>{[b.size, b.year].filter(Boolean).join(' · ')}</small></div><Mug src={collegePhoto(b.id, 420)} name={b.name} color="" cut size={138} /></header>
     <div className="verdict"><div><b>{p && rank ? `Number ${rank.all} in the 2027 class, ${b.pos}${rank.pos}` : 'No NFL projection yet'}</b><span>{p ? p.declared ? 'Has entered the 2027 draft.' : 'Has not announced for the 2027 draft.' : 'Only the top 2027 prospects have one. Live stats are below.'}</span></div><Star id={collegeKey(b.id)} name={b.name} bio={b} label /></div>
     <div className="figs"><div><b>{gs.length ? n1(avg) : '–'}</b><span>PPR a game</span></div><div><b>{gs.length ? n1(mean(gs.slice(-3).map(x => x.pts))) : '–'}</b><span>last three</span></div><div><b>{gs.length || '–'}</b><span>games</span></div></div>
-    <section><h3>{log ? `${log.season} season` : 'This season'}</h3>{next && next.state !== 'post' && <p className="next-game">{next.state === 'in' ? 'Team is playing now: ' : 'Team’s next game: '}{gameText(next)}</p>}
+    <section><h3>{log ? `${log.season} season` : 'This season'}</h3>{next && next.state !== 'post' && <p className="next-game">{next.state === 'in' ? 'Team is playing now: ' : 'Team’s next game: '}{gameText(next)}</p>}{now && <p className="next-game"><b>{n1(now.pts)} points</b> {next?.state === 'in' ? 'so far' : 'in the game just finished'}{known ? `: ${line(b.pos, [now])}` : ''}</p>}
       {gs.length ? <><p>{known ? line(b.pos, gs) : ''}</p><Columns name="PPR points by week" hint="By week. Point at a game for detail" items={gs.map(x => ({ label: x.wk === 'Bowl' ? 'B' : x.wk, v: x.pts, tip: `${n1(x.pts)} points ${x.home ? 'vs' : 'at'} ${x.opp}: ${line(b.pos, [x])}` }))} dash={avg} dashLabel="Average" /></> : <p className="hint">{c.busy ? 'Loading stats' : 'No games this season on ESPN.'}</p>}<Synced c={c} />
       <button className="askbar" onClick={() => g.ask(p ? `How should I value ${b.name} for a dynasty or keeper league, and what could go wrong?` : `What should I know about ${b.name} as a future fantasy player?`)}><Icon n="ask" size={20} />Ask Claude about {b.name.split(' ').slice(1).join(' ') || b.name}<Icon n="right" size={18} /></button></section>
     {p && <><section><h3>First five NFL seasons</h3><Columns name="Projected PPR points by season" hint="Average projection, with a poor-to-good range" items={p.mean.map((v, i) => ({ label: String(2027 + i), v, lo: p.lo[i], hi: p.hi[i], tip: `${2027 + i}: about ${v} points, from ${p.lo[i]} to ${p.hi[i]}` }))} />

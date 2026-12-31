@@ -23,7 +23,7 @@ An undrafted Sleeper league opens straight into its draft room. Between seasons 
 - **Watchlist**: star any player in the app, or search for any college football player. The list is saved in the browser.
 - **Draft**: grades your league's own draft and every commonly drafted player since 2014. The method and its backtest live in `draft/` (pull request 1).
 - **Prospects**: projects the 2027 college class through five NFL seasons. The method and its backtest live in `prospects/` (pull request 2). It only tied ESPN's board on past classes.
-- **College stats** come straight from ESPN's site feeds in [`src/college.ts`](src/college.ts), with no key. The app checks when a screen opens, when you come back to the window, every 10 minutes, and every 90 seconds while a listed player's team is playing.
+- **College stats** come straight from ESPN's site feeds in [`src/college.ts`](src/college.ts), with no key. The app checks when a screen opens, when you come back to the window, every 10 minutes, and every 90 seconds while a listed player's team is playing. ESPN adds a game to its season logs only after it ends, so live numbers come from the game's box score.
 
 `src/data/` holds the two models' output. Rebuild it with `python3 scripts/models.py <prospects/data> <draft/page> <date>` after rerunning them. Redo the prospects after the January entry deadline and again after the April draft.
 

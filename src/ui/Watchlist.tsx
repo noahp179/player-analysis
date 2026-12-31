@@ -29,7 +29,7 @@ export function Watchlist() {
   const kidCols: Col<Bio>[] = [
     { key: 'ppg', label: 'PPR a game', by: b => perGame(c.of(b.id)), show: b => c.of(b.id)?.games.length ? <b>{n1(perGame(c.of(b.id)))}</b> : Dash },
     { key: 'season', label: 'This season', show: b => { const x = c.of(b.id); return x?.games.length ? line(b.pos, x.games) : <span className="dim">{c.busy ? 'Loading' : 'No games'}</span>; } },
-    { key: 'last', label: 'Last game', by: b => c.of(b.id)?.games.at(-1)?.pts ?? -1, show: b => { const l = c.of(b.id)?.games.at(-1); return l ? <>{n1(l.pts)} <span className="dim">{l.home ? 'vs' : 'at'} {l.opp}</span></> : Dash; } },
+    { key: 'last', label: 'Last game', by: b => c.of(b.id)?.games.at(-1)?.pts ?? -1, show: b => { const now = c.live(b.id, b.teamId), l = now ?? c.of(b.id)?.games.at(-1); return now && c.game(b.teamId)?.state === 'in' ? <><span className="tag live">Now</span> {n1(now.pts)}</> : l ? <>{n1(l.pts)} <span className="dim">{l.home ? 'vs' : 'at'} {l.opp}</span></> : Dash; } },
     { key: 'next', label: 'Next game', show: b => gameText(c.game(b.teamId)) ?? Dash },
     { key: 'star', label: '', show: b => <Star id={collegeKey(b.id)} name={b.name} bio={b} /> },
   ];

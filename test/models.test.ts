@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { line, perGame, readBoard, readLog } from '../src/college';
+import { line, perGame, readBoard, readBox, readLog } from '../src/college';
 import { grade, plain, type DraftFile } from '../src/draft';
 import { PROSPECTS } from '../src/models';
 import raw from '../src/data/drafts.json';
@@ -17,10 +17,14 @@ describe('college stats', () => {
   });
   it('copes with a player who has no games', () => expect(readLog({})).toMatchObject({ season: 0, games: [] }));
   it('shows a game in progress first, then the next one', () => {
-    const game = (state: 'pre' | 'in' | 'post', date: string, opp: string) => ({ date, status: { type: { state, shortDetail: '' } }, competitions: [{ competitors: [{ homeAway: 'home', score: '7', team: { id: '1', abbreviation: 'A' } }, { homeAway: 'away', score: '3', team: { id: opp, abbreviation: `T${opp}` } }] }] });
+    const game = (state: 'pre' | 'in' | 'post', date: string, opp: string) => ({ id: 'e', date, status: { type: { state, shortDetail: '' } }, competitions: [{ competitors: [{ homeAway: 'home', score: '7', team: { id: '1', abbreviation: 'A' } }, { homeAway: 'away', score: '3', team: { id: opp, abbreviation: `T${opp}` } }] }] });
     expect(readBoard({ events: [game('post', '1', '2'), game('pre', '3', '3'), game('pre', '4', '4')] }).get('1')).toMatchObject({ opp: 'T3', score: undefined });
     expect(readBoard({ events: [game('pre', '3', '3'), game('in', '2', '5')] }).get('1')).toMatchObject({ opp: 'T5', score: '7-3' });
   });
+});
+it('reads a live box score, adding up passing and rushing', () => {
+  const s = readBox({ boxscore: { players: [{ statistics: [{ name: 'passing', keys: ['completions/passingAttempts', 'passingYards'], athletes: [{ athlete: { id: '7' }, stats: ['9/10', '70'] }] }, { name: 'rushing', keys: ['rushingAttempts', 'rushingYards'], athletes: [{ athlete: { id: '7' }, stats: ['2', '11'] }] }, { name: 'interceptions', keys: ['interceptions'], athletes: [{ athlete: { id: '7' }, stats: ['3'] }] }] }] } }).get('7');
+  expect(s).toEqual({ completions: 9, passingAttempts: 10, passingYards: 70, rushingAttempts: 2, rushingYards: 11 });
 });
 describe('draft grades', () => {
   it('regrading a pick where it was usually taken gives its published draft-day grade', () => {
