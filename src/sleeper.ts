@@ -1,10 +1,10 @@
-import type { Player, SportKey, Stats, Team, WeekLine, World } from './types';
+import type { Player, Rules, SportKey, Stats, Team, WeekLine, World } from './types';
 import { SPORTS, isBench } from './sports';
 import { mean, ord, score } from './engine';
 
 const V1 = 'https://api.sleeper.app/v1', V2 = 'https://api.sleeper.com';
 
-async function get<T>(url: string): Promise<T> {
+export async function get<T>(url: string): Promise<T> {
   const r = await fetch(url);
   if (!r.ok) throw new Error(`Sleeper answered ${r.status}. Try again in a minute.`);
   return r.json() as Promise<T>;
@@ -18,7 +18,7 @@ const store = (mode: IDBTransactionMode) => new Promise<IDBObjectStore>((ok, no)
   r.onerror = () => no(r.error);
   r.onsuccess = () => ok(r.result.transaction('c', mode).objectStore('c'));
 });
-async function cached<T>(key: string, make: () => Promise<T>): Promise<T> {
+export async function cached<T>(key: string, make: () => Promise<T>): Promise<T> {
   try {
     const s = await store('readonly');
     const hit = await new Promise<{ at: number; v: T } | undefined>((ok, no) => { const r = s.get(key); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
@@ -49,7 +49,7 @@ async function bulk(kind: 'stats' | 'projections', sport: SportKey, season: stri
   }));
 }
 
-export interface SeasonState { week: number; season: string; season_type: string; display_week: number }
+export interface SeasonState { week: number; season: string; season_type: string; display_week: number; previous_season?: string; league_create_season?: string }
 export const seasonState = (sport: SportKey) => get<SeasonState | null>(`${V1}/state/${sport}`);
 
 export interface RawLeague { league_id: string; name: string; sport?: SportKey; season: string; status: string; total_rosters: number; roster_positions: string[]; scoring_settings: Stats; settings: Record<string, number> }
@@ -79,29 +79,34 @@ export async function lookup(text: string): Promise<Lookup> {
   if (!user?.user_id) throw new Error(`No Sleeper account is called “${name}”. Check the spelling, or paste a link to your league instead.`);
   const all = await Promise.allSettled((Object.keys(SPORTS) as SportKey[]).map(async sport => {
     const st = await seasonState(sport);
-    return st ? (await get<RawLeague[] | null>(`${V1}/user/${user.user_id}/leagues/${sport}/${st.season}`) ?? []).map(league => ({ sport, league })) : [];
+    // Next season's leagues exist months before that season starts.
+    const years = st ? [...new Set([st.season, sport === 'nfl' && st.league_create_season || st.season])] : [];
+    return (await Promise.all(years.map(y => get<RawLeague[] | null>(`${V1}/user/${user.user_id}/leagues/${sport}/${y}`)))).flatMap(l => l ?? []).map(league => ({ sport, league }));
   }));
   const ok = all.filter(x => x.status === 'fulfilled');
   if (!ok.length) throw new Error('Sleeper is not answering right now. Try again in a minute.');
   return { kind: 'leagues', user, leagues: ok.flatMap(x => x.value) };
 }
+export const rulesOf = (l: RawLeague, sport: SportKey): Rules => ({ type: l.settings.type ?? 0, keepers: l.settings.max_keepers ?? 0, bench: l.roster_positions.filter(s => s === 'BN').length, start: l.settings.playoff_week_start || SPORTS[sport].demo.lastWeek - 2, playoffs: l.settings.playoff_teams || 4, round: l.settings.playoff_round_type ?? 0, reseed: l.settings.playoff_seed_type === 1, deadline: l.settings.trade_deadline ?? 0, median: !!l.settings.league_average_match });
 export const readLeague = (id: string) => get<RawLeague>(`${V1}/league/${id}`);
 
 type RawRoster = { roster_id: number; owner_id: string | null; co_owners?: string[] | null; players: string[] | null; starters: string[] | null; reserve: string[] | null; taxi?: string[] | null; settings: Record<string, number> };
 type RawMatchup = { roster_id: number; matchup_id: number | null; starters: string[] | null; players: string[] | null; players_points?: Record<string, number> };
 
 /** Everything about a sport's season that does not depend on a league. */
-export async function loadBase(sportKey: SportKey, scoring: Stats, lastWeek: number, onStep: (s: string) => void, idp = false) {
+export async function loadBase(sportKey: SportKey, scoring: Stats, lastWeek: number, onStep: (s: string) => void, idp = false, leagueSeason?: string) {
   const sport = SPORTS[sportKey];
   const st = await seasonState(sportKey);
-  if (!st || st.season_type === 'off' || st.season_type === 'pre' || !st.week) throw new Error(`${sport.ready} is between seasons, so there is no week to plan. Pick another sport, or come back when it starts.`);
-  const { season } = st, week = st.display_week || st.week, query = idp ? '' : sport.query;
+  // Football keeps working between seasons, on last season's results, for trades, keepers and the draft.
+  const off = sportKey === 'nfl' && !!st && !!leagueSeason && (st.season_type !== 'regular' || !st.week || leagueSeason < st.season);
+  if (!off && (!st || st.season_type === 'off' || st.season_type === 'pre' || !st.week)) throw new Error(`${sport.ready} is between seasons, so there is no week to plan. Pick another sport, or come back when it starts.`);
+  const season = off ? leagueSeason! < st!.season || st!.season_type === 'post' ? leagueSeason! : st!.previous_season ?? String(+st!.season - 1) : st!.season, week = off ? 19 : st!.display_week || st!.week, query = idp ? '' : sport.query;
   onStep('Reading this season’s results');
   const past = Array.from({ length: week - 1 }, (_, i) => i + 1), ahead = [1, 2, 3].map(i => week + i).filter(x => x <= lastWeek);
   const [hist, cur, proj, sched, research, trending, ...fut] = await Promise.all([
     Promise.all(past.map(x => cached(`v2:${sportKey}:${season}:${x}:${query}`, () => bulk('stats', sportKey, season, x, query)))),
-    bulk('stats', sportKey, season, week, query),
-    bulk('projections', sportKey, season, week, query),
+    off ? [] : bulk('stats', sportKey, season, week, query),
+    off ? [] : bulk('projections', sportKey, season, week, query),
     get<{ week: number; date: string; status: string; game_id: string; home: string | { team?: string; abbr?: string }; away: string | { team?: string; abbr?: string } }[]>(`${V2}/schedule/${sportKey}/regular/${season}`).catch(() => []),
     get<Record<string, { owned: number; started: number }>>(`${V2}/players/${sportKey}/research/regular/${season}/${week}`).catch(() => ({} as Record<string, { owned: number; started: number }>)),
     get<{ player_id: string; count: number }[]>(`${V1}/players/${sportKey}/trending/add?lookback_hours=24&limit=100`).catch(() => []),
@@ -123,7 +128,7 @@ export async function loadBase(sportKey: SportKey, scoring: Stats, lastWeek: num
   const addTo = (a: Stats, b: Stats) => { for (const k in b) a[k] = (a[k] ?? 0) + b[k]; };
   const allowed = new Map<string, { pts: number; games: Set<string> }>();
   // Newest rows first, so names, teams and injuries are current.
-  for (const r of [...proj, ...cur]) touch(r);
+  for (const r of [...proj, ...cur, ...(off ? [...hist].reverse().flat() : [])]) touch(r);
   hist.forEach((rows, i) => {
     const lines = new Map<string, WeekLine>();
     for (const r of rows) {
@@ -175,13 +180,14 @@ export async function loadBase(sportKey: SportKey, scoring: Stats, lastWeek: num
   const byPos = new Map<string, { k: string; avg: number }[]>();
   for (const [k, a] of allowed) { const pos = k.split('|')[1]; byPos.set(pos, [...(byPos.get(pos) ?? []), { k, avg: a.pts / a.games.size }]); }
   for (const l of byPos.values()) l.sort((a, b) => b.avg - a.avg).forEach((x, i) => { allow[x.k] = { avg: x.avg, rank: i + 1, of: l.length }; });
-  return { season, week, players, allow };
+  return { off, season, week, players, allow };
 }
 
 const scoringLabel = (s: Stats) => s.rec === 1 ? 'PPR' : s.rec === .5 ? 'Half PPR' : s.rec === 0 ? 'Standard' : 'Custom scoring';
 
 /** A bracket game. t1/t2 are the teams, w/l the result, r the round, p the place it decides. */
-export interface BracketGame { r: number; t1?: number | null; t2?: number | null; w?: number | null; l?: number | null; p?: number }
+type From = { w?: number; l?: number };
+export interface BracketGame { r: number; m?: number; t1_from?: From; t2_from?: From; t1?: number | null; t2?: number | null; w?: number | null; l?: number | null; p?: number }
 /** What this week's playoff game is for, or how the season ended if the team has no game left. */
 export function playoffs(winners: BracketGame[], me: number, round: number, playing: boolean): { stage?: string; finished?: string } {
   const mine = winners.filter(g => g.t1 === me || g.t2 === me);
@@ -205,7 +211,7 @@ export async function loadLeague(sportKey: SportKey, league: RawLeague, userId: 
   const [rosters, users, base] = await Promise.all([
     get<RawRoster[]>(`${V1}/league/${id}/rosters`),
     get<{ user_id: string; display_name: string; metadata?: { team_name?: string } }[]>(`${V1}/league/${id}/users`),
-    loadBase(sportKey, league.scoring_settings, lastWeek, onStep, idp),
+    loadBase(sportKey, league.scoring_settings, lastWeek, onStep, idp, league.season),
   ]);
   const match = await get<RawMatchup[]>(`${V1}/league/${id}/matchups/${base.week}`).catch(() => [] as RawMatchup[]) ?? [];
   const mineR = rosters.find(r => r.owner_id === userId || r.co_owners?.includes(userId));
@@ -233,8 +239,8 @@ export async function loadLeague(sportKey: SportKey, league: RawLeague, userId: 
   const len = league.settings.playoff_round_type === 2 ? 2 : 1, round = start ? Math.floor((base.week - start) / len) + 1 : 0;
   const bracket = round > 0 ? await get<BracketGame[]>(`${V1}/league/${id}/winners_bracket`).catch(() => []) ?? [] : [];
   return {
-    sport: sportKey, season: base.season, week: base.week, source: 'live', asOf: Date.now(),
-    league: { id, name: league.name, slots, scoring: league.scoring_settings, scoringLabel: scoringLabel(league.scoring_settings), lastWeek, ...playoffs(bracket, mineR.roster_id, round, mm != null) },
+    sport: sportKey, season: base.season, week: base.week, source: 'live', asOf: Date.now(), offseason: base.off, userId,
+    league: { id, name: league.name, slots, scoring: league.scoring_settings, scoringLabel: scoringLabel(league.scoring_settings), lastWeek, rules: rulesOf(league, sportKey), ...playoffs(bracket, mineR.roster_id, round, mm != null) },
     me: mineR.roster_id, opp: mm == null ? undefined : match.find(x => x.matchup_id === mm && x.roster_id !== mineR.roster_id)?.roster_id,
     teams, players: base.players, allow: base.allow,
   };
@@ -252,5 +258,5 @@ export async function loadDraft(w: World): Promise<LeagueDraft | null> {
   const [league, all] = await Promise.all([readLeague(w.league.id), get<{ draft_id: string; season: string; status: string }[]>(`${V1}/league/${w.league.id}/drafts`)]);
   const d = all.find(x => x.status === 'complete'); if (!d) return null;
   const raw = await get<{ pick_no: number; round: number; roster_id: number | null; player_id: string; is_keeper?: boolean | null; metadata: { first_name: string; last_name: string; position: string } }[]>(`${V1}/draft/${d.draft_id}/picks`);
-  return { format: (['r', 'k', 'd'] as const)[(league.settings as Record<string, number> | undefined)?.type ?? 0] ?? 'r', season: +d.season, picks: raw.map(p => ({ no: p.pick_no, round: p.round, team: p.roster_id ?? 0, name: `${p.metadata.first_name} ${p.metadata.last_name}`, pos: p.metadata.position, id: p.player_id, kept: !!p.is_keeper })) };
+  return { format: (['r', 'k', 'd'] as const)[league.settings?.type ?? 0] ?? 'r', season: +d.season, picks: raw.map(p => ({ no: p.pick_no, round: p.round, team: p.roster_id ?? 0, name: `${p.metadata.first_name} ${p.metadata.last_name}`, pos: p.metadata.position, id: p.player_id, kept: !!p.is_keeper })) };
 }

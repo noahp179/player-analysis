@@ -6,9 +6,11 @@ import type { Bio } from '../college';
 import type { Format, Pick } from '../draft';
 import type { Answer, Brain, Turn } from '../ai';
 
-export type View = 'week' | 'pickups' | 'players' | 'watchlist' | 'draft' | 'prospects';
+export type View = 'week' | 'pickups' | 'players' | 'watchlist' | 'draft' | 'prospects' | 'trades' | 'odds' | 'rivals' | 'room' | 'keepers';
 /** Something other than a league player in the side panel. */
-export type Other = { kind: 'college'; bio: Bio } | { kind: 'pick'; key: string; pick: Pick; format: Format; at?: number };
+export type Other = { kind: 'college'; bio: Bio } | { kind: 'pick'; key: string; pick: Pick; format: Format; at?: number } | { kind: 'rival'; id: number };
+/** A trade being looked at. */
+export interface Deal { team?: number; give: string[]; take: string[]; givePicks: string[]; takePicks: string[] }
 export type DialogKey = { kind: 'slot'; i: number } | { kind: 'menu' } | { kind: 'connect' } | { kind: 'claude' } | { kind: 'compare' };
 export type Seats = (string | null)[];
 export interface Chat { turns: (Turn & { a?: Answer })[]; live: string; busy: boolean; err: string; news: boolean; setNews: (b: boolean) => void; clear: () => void }
@@ -24,6 +26,7 @@ export interface Game {
   /** Shows a player in the side panel, compared with `vs` when given. */
   player: (p?: Player, vs?: Player) => void; sel: { id: string; vs?: string };
   college: (b: Bio) => void; draftPick: (p: { key: string; pick: Pick; format: Format; at?: number }) => void;
+  rival: (id: number) => void; deal: Deal; setDeal: (d: Deal) => void;
   /** Which table row the side panel is showing. */
   shown: string;
   superflex: boolean; setSuperflex: (b: boolean) => void;

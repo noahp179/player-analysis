@@ -6,7 +6,7 @@ import type { Player, World } from '../src/types';
 
 const P = (id: string, pos: string, proj: number, x: Partial<Player> = {}): Player => ({ id, name: `Player ${id}`, pos, elig: [pos], team: 'AAA', opp: 'BBB', games: 1, status: 'pre', proj, projSource: 'sleeper', hist: [], future: [], ...x });
 const W = (players: Player[], slots: string[], mine: string[], starters: string[], theirs: string[] = []): World => ({
-  sport: 'nfl', season: '2026', week: 17, source: 'demo', asOf: 0, league: { id: 'x', name: 'x', slots, scoring: {}, scoringLabel: '', lastWeek: 17 }, me: 1, opp: 2,
+  sport: 'nfl', season: '2026', week: 17, source: 'demo', asOf: 0, league: { id: 'x', name: 'x', slots, scoring: {}, scoringLabel: '', lastWeek: 17, rules: { type: 0, keepers: 1, bench: 5, start: 15, playoffs: 6, round: 0, reseed: false, deadline: 0, median: false } }, me: 1, opp: 2,
   teams: [{ rosterId: 1, name: 'A', players: mine, starters, reserve: [] }, { rosterId: 2, name: 'B', players: theirs, starters: theirs, reserve: [] }],
   players: Object.fromEntries(players.map(p => [p.id, p])), allow: {},
 });

@@ -63,7 +63,7 @@ export function PlayerSheet({ id, vs: vs0 }: { id: string; vs?: string }) {
   if (b && !others.includes(b)) others.unshift(b);
   const scale = Math.max(r.ceil, rb?.ceil ?? 0, 1) * 1.08, at = (v: number) => `${Math.min(100, 100 * v / scale)}%`;
   const m = mv.find(x => x.in.id === id || x.out?.id === id), done = p.status === 'done';
-  const verdict = locked(p) ? { t: done ? `Finished with ${n1(p.actual ?? 0)} points.` : 'Playing right now.' }
+  const verdict = w.offseason ? { t: mine ? 'On your team.' : owner ? `On ${owner.name}.` : 'Not on a team in your league.' } : locked(p) ? { t: done ? `Finished with ${n1(p.actual ?? 0)} points.` : 'Playing right now.' }
     : m?.in.id === id ? { t: `Start ${m.out ? `ahead of ${m.out.name}` : 'in your empty spot'}`, m }
     : m ? { t: `Sit for ${m.in.name}`, m }
     : mine ? { t: starts ? 'In your lineup, and should be.' : isOut(p) ? 'On your bench. Not expected to play.' : 'On your bench. Your starters project higher.' }
@@ -72,14 +72,14 @@ export function PlayerSheet({ id, vs: vs0 }: { id: string; vs?: string }) {
     : { t: 'Available, but would not improve your team.' };
   const sc = scout(w, p);
   const fmt = (v: number, u?: string) => u === '%' ? Math.round(v) + '%' : n1(v);
-  const q = b ? `Compare ${p.name} with ${b.name} this week. Who should I start, and why?` : mine ? `Should I start or sit ${p.name} this week?` : owner ? `How worried should I be about ${p.name} this week?` : `Should I pick up ${full(p)}, and who would I drop?`;
+  const q = w.offseason ? `How does ${p.name} look for next season?` : b ? `Compare ${p.name} with ${b.name} this week. Who should I start, and why?` : mine ? `Should I start or sit ${p.name} this week?` : owner ? `How worried should I be about ${p.name} this week?` : `Should I pick up ${full(p)}, and who would I drop?`;
   return <div className="ps">
     <header style={{ background: teamColor(w, p) }}><div><small>{[p.pos, p.team, game(p) && `${game(p)}${p.date ? `, ${day(p.date)}` : ''}`].filter(Boolean).join(' · ')}</small><h2>{p.name}</h2><Tag p={p} />{p.owned != null && !p.injury && <small>Rostered in {Math.round(p.owned)}%</small>}</div><Face p={p} w={w} cut size={148} /></header>
     <div className="verdict"><div><b>{verdict.t}</b>{'s' in verdict && verdict.s && <span>{verdict.s}</span>}</div>{'m' in verdict && verdict.m && <button className="main" onClick={() => g.apply(verdict.m!)}>Swap <b>{plus(verdict.m.gain)}</b></button>}</div>
     <div className="tools"><Star id={proKey(w.sport, p.id)} name={p.name} label /><PickBox p={p} label /></div>
-    <div className="figs"><div><b>{done ? n1(p.actual ?? 0) : pts(p)}</b><span>{done ? 'final' : p.projSource === 'average' ? 'estimated' : 'projected'}</span></div><div><b>{n1(seasonAvg(p))}</b><span>average</span></div><div><b>{n1(form(p))}</b><span>last three</span></div></div>
+    <div className="figs"><div><b>{w.offseason ? p.hist.length : done ? n1(p.actual ?? 0) : pts(p)}</b><span>{w.offseason ? 'games' : done ? 'final' : p.projSource === 'average' ? 'estimated' : 'projected'}</span></div><div><b>{n1(seasonAvg(p))}</b><span>average</span></div><div><b>{n1(form(p))}</b><span>last three</span></div></div>
 
-    <section>{b ? <><div className="head"><h3>{last(p)} against {last(b)}</h3></div><Reasons list={reasons(w, p, b)} /></>
+    <section>{w.offseason ? null : b ? <><div className="head"><h3>{last(p)} against {last(b)}</h3></div><Reasons list={reasons(w, p, b)} /></>
       : <>{(['pros', 'cons'] as const).map((k, i) => <div className="side-why" key={k}><div className="head"><h3>{i ? 'Cons' : 'Pros'}</h3></div>{sc[k].length ? <Reasons list={sc[k]} /> : <p className="hint">{i ? 'No red flags in the numbers.' : 'Nothing stands out this week.'}</p>}</div>)}</>}
       {b && expected(b) > 0 && expected(p) > 0 && <p className="odds"><b>{pct(beats(w, p, b))}</b> of the time, {last(p)} outscores {last(b).replace(/\.$/, '')}.</p>}
       <button className="askbar" onClick={() => g.ask(q)}><Icon n="ask" size={20} />{b ? `Ask Claude: ${last(p)} or ${last(b)}?` : `Ask Claude about ${last(p)}`}<Icon n="right" size={18} /></button>

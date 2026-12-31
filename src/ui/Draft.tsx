@@ -35,7 +35,7 @@ export function Draft() {
     return file.picks.filter(p => p.f[f] && (t ? p.n.toLowerCase().includes(t) : p.y === year)).map(p => ({ key: `pick/${p.y}/${p.n}/${p.p}`, name: p.n, pos: p.p, team: t ? `${p.t}, ${p.y}` : p.t, no: p.f[f]![0], pick: p, g: grade(file, p, f) }));
   }, [file, league, mine, who, f, year, q, index, w]);
   if (err) return <div className="pane"><p className="err">{err}</p></div>;
-  if (!file || mine === undefined) return <div className="pane"><h1>Draft</h1><p className="hint">Loading drafts</p></div>;
+  if (!file || mine === undefined) return <div className="pane"><h1>Past drafts</h1><p className="hint">Loading drafts</p></div>;
   const list = rows.filter(r => !pos || r.pos === pos), done = rows.filter(r => r.g?.result), good = done.filter(r => 'AB'.includes(r.g!.result!)).length, has = (k: Format) => file.picks.some(p => p.f[k] && (league ? p.y === mine!.season : q ? true : p.y === year));
   const cols: Col<Row>[] = [
     { key: 'no', label: 'Pick', by: r => -r.no, show: r => <>{Math.round(r.no)}{r.round && <span className="dim"> Rd {r.round}</span>}{r.kept && <span className="tag">Kept</span>}</> },
@@ -47,7 +47,7 @@ export function Draft() {
     ...(league && who === 'all' ? [{ key: 'by', label: 'Drafted by', show: (r: Row) => r.who }] : []),
   ];
   const open = (r: Row) => r.pick ? g.draftPick({ key: r.key, pick: r.pick, format: f, at: r.at }) : r.id && w.players[r.id] && g.player(w.players[r.id]);
-  return <div className="pane"><div className="head"><div><h1>Draft</h1><p className="hint">{league ? `${done.length ? `${good} of ${done.length} graded picks ${who === 'me' ? 'you made ' : ''}ended with an A or B result.` : 'Results come in as the season is played.'} Kickers, defenses and players most drafts skipped are not graded.` : 'Every drafted player since 2014, graded two ways.'}</p></div>
+  return <div className="pane"><div className="head"><div><h1>Past drafts</h1><p className="hint">{league ? `${done.length ? `${good} of ${done.length} graded picks ${who === 'me' ? 'you made ' : ''}ended with an A or B result.` : 'Results come in as the season is played.'} Kickers, defenses and players most drafts skipped are not graded.` : 'Every drafted player since 2014, graded two ways.'}</p></div>
     {!league && <label className="search"><input id="find" type="search" placeholder="Find a player in any year" aria-label="Find a player in any year" value={q} onChange={e => setQ(e.target.value)} /></label>}</div>
     {bad && <p className="hint">Sleeper did not send your league’s draft, so this shows past drafts only.</p>}
     <p className="fair"><b>How far to trust this.</b> {TEST[f]}</p>

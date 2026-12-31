@@ -25,10 +25,15 @@ export interface Team {
   record?: string; faab?: number;
 }
 
+/** League settings the longer-term tools need. type: 0 one season, 1 keeper, 2 dynasty. */
+export interface Rules { type: number; keepers: number; bench: number; start: number; playoffs: number; round: number; reseed: boolean; deadline: number; median: boolean }
+
 export interface World {
   sport: SportKey; season: string; week: number;
   source: 'live' | 'demo'; frozen?: boolean; asOf: number;
-  league: { id: string; name: string; slots: string[]; scoring: Stats; scoringLabel: string; lastWeek: number; stage?: string; finished?: string };
+  league: { id: string; name: string; slots: string[]; scoring: Stats; scoringLabel: string; lastWeek: number; stage?: string; finished?: string; rules: Rules };
+  /** Between seasons: last season's results, no week to play. */
+  offseason?: boolean; userId?: string;
   me: number; opp?: number;
   teams: Team[];
   players: Record<string, Player>;

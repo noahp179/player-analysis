@@ -30,6 +30,8 @@ const PATHS: Record<string, ReactNode> = {
   watchlist: <path d="m12 4 2.450 5.070 5.550.780-4.020 3.910.970 5.540L12 16.650 7.050 19.300l.970-5.540L4 9.850l5.550-.780z" />,
   draft: <path d="M7 4.500h10A1.500 1.500 0 0 1 18.500 6v13a1.500 1.500 0 0 1-1.500 1.500H7A1.500 1.500 0 0 1 5.500 19V6A1.500 1.500 0 0 1 7 4.500zM9 9h6M9 12.500h6M9 16h3.500" />,
   prospects: <path d="M12 5 3 9l9 4 9-4zM6.500 11v4.500c1.500 1.500 3.300 2.200 5.500 2.200s4-.700 5.500-2.200V11" />,
+  trade: <path d="M4 8.5h14M14.5 5 18 8.5 14.5 12M20 15.5H6M9.5 12 6 15.5 9.5 19" />,
+  cup: <path d="M7.500 4.500h9v5.500a4.500 4.500 0 0 1-9 0zM7.500 6.500H4.500c0 3 1 4.700 3.200 5M16.500 6.500h3c0 3-1 4.700-3.200 5M12 14.500V18M8.500 20h7" />,
   into: <path d="M4 12h15M13 6l6 6-6 6" />,
 };
 export const Icon = ({ n, size = 24 }: { n: string; size?: number }) => <svg className="icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{PATHS[n]}</svg>;
@@ -50,7 +52,7 @@ export const Face = ({ p, w, size, cut }: { p: Player; w: World; size?: number; 
 export function Tag({ p, brief }: { p: Player; brief?: boolean }) {
   if (isOut(p)) return <span className="tag out">{p.injury}</span>;
   if (p.injury) return <span className="tag maybe" title={p.injury}>{brief ? p.injury[0] : p.injury}</span>;
-  if (!p.games && p.status !== 'done') return <span className="tag out">No game</span>;
+  if (!p.games && p.status !== 'done') return <span className="tag out idle">No game</span>;
   if (p.status === 'live') return <span className="tag live">Playing</span>;
   if (p.status === 'done') return <span className="tag">Final</span>;
   return null;

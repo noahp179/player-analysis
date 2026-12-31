@@ -40,7 +40,7 @@ export async function loadDemo(sportKey: SportKey, onStep: (s: string) => void):
   }
   const world: World = {
     sport: sportKey, season: base.season, week: base.week, source: 'demo', asOf: Date.now(),
-    league: { id: 'demo', name: 'Sample league', slots, scoring, scoringLabel: label, lastWeek },
+    league: { id: 'demo', name: 'Sample league', slots, scoring, scoringLabel: label, lastWeek, rules: { type: 0, keepers: 2, bench, start: lastWeek - 2, playoffs: 6, round: 0, reseed: false, deadline: 0, median: false } },
     me: 1, opp: 6, teams, players: base.players, allow: base.allow,
   };
   const early = (id: string) => mean(base.players[id].hist.filter(h => h.w <= base.week / 2).map(h => h.pts));

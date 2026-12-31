@@ -44,7 +44,7 @@ export function Players() {
   const owner = useMemo(() => new Map(w.teams.flatMap(t => t.players.map(p => [p, t] as const))), [w.teams]);
   const rows = Object.values(w.players).filter(p => (!on || on.test(p)) && (q ? p.name.toLowerCase().includes(q.toLowerCase()) : who === 'mine' ? owner.get(p.id)?.rosterId === w.me : who === 'opp' ? owner.get(p.id)?.rosterId === w.opp : who === 'free' ? !owner.has(p.id) : true));
   const hi = top8(rows);
-  const cols: Col<Player>[] = [
+  const cols: Col<Player>[] = ([
     { key: 'proj', label: 'Projected', by: expected, show: p => <b className={expected(p) <= 0 ? 'zero' : ''}>{n1(expected(p))}</b> },
     { key: 'range', label: 'Bad to good week', by: p => range(sport, p).ceil, tip: 'Sorts by the good week', show: p => { const r = range(sport, p); return expected(p) > 0 ? `${n1(r.floor)} to ${n1(r.ceil)}` : <span className="dim">–</span>; } },
     { key: 'avg', label: 'Average', by: seasonAvg, show: p => n1(seasonAvg(p)) },
@@ -53,10 +53,10 @@ export function Players() {
     { key: 'foe', label: 'Matchup', by: p => -(matchup(w, p)?.rank ?? 99), tip: FOE, show: p => <Foe p={p} /> },
     { key: 'team', label: 'Team', show: p => owner.get(p.id)?.name ?? <span className="dim">Available</span> },
     { key: 'star', label: '', show: p => <Star id={proKey(w.sport, p.id)} name={p.name} /> },
-  ];
+  ] as Col<Player>[]).filter(c => !w.offseason || !['proj', 'range', 'foe'].includes(c.key));
   return <div className="pane"><div className="head"><h1>Players</h1><label className="search"><Icon n="players" size={18} /><input ref={box} id="find" type="search" placeholder="Find any player" aria-label="Find any player" value={q} onChange={e => setQ(e.target.value)} /><kbd>/</kbd></label></div>
     <div className="filters"><Pills label="Whose" value={q ? 'all' : who} onChange={v => { setWho(v); setQ(''); }} options={[['all', 'Everyone'], ['mine', 'Yours'], ...(opp ? [['opp', 'Opponent'] as [string, string]] : []), ['free', 'Available']]} />
       <Pills label="Position" value={pos} onChange={setPos} options={[['', 'All'], ...filters.map((f): [string, string, string?] => [f.value, f.label, f.tip])]} /></div>
-    {rows.length ? <Table rows={rows} cols={cols} id={p => p.id} cell={p => <Who p={p} />} pick={p => g.player(p)} start="proj" /> : <p className="hint">No player matches{q ? ` “${q}”` : ' those filters'}.</p>}
+    {rows.length ? <Table rows={rows} cols={cols} id={p => p.id} cell={p => <Who p={p} />} pick={p => g.player(p)} start={w.offseason ? 'avg' : 'proj'} /> : <p className="hint">No player matches{q ? ` “${q}”` : ' those filters'}.</p>}
   </div>;
 }

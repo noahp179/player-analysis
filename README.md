@@ -2,11 +2,21 @@
 
 A computer app for fantasy sports, built for screens 1280 pixels and wider. Connect a Sleeper league and it shows the swaps worth making, lets you try them with one click or a drag, and tells you what they do to your chance of winning. It also ranks pickups and keeps a full breakdown of any player docked beside your lineup.
 
-Keys: `1` to `6` switch screens, `↑` `↓` step through players, `/` finds a player, `C` asks Claude, and Ctrl or ⌘ `Z` undoes a swap.
+Keys: `1` to `5` switch sections, `↑` `↓` step through players, `/` finds a player, `C` asks Claude, and Ctrl or ⌘ `Z` undoes a swap.
 
 Football, basketball, hockey, baseball and Premier League soccer all run on the same engine. The sport's roster slots, stats and labels live in [`src/sports.ts`](src/sports.ts).
 
 This week lists each player's pros and cons, worked out in `scout` in [`src/engine.ts`](src/engine.ts). Tick up to five players anywhere in the app to compare them side by side.
+
+## Trades, odds and next season
+
+- **Draft room** ([`src/room.ts`](src/room.ts), [`src/ui/Room.tsx`](src/ui/Room.tsx)): follows a Sleeper draft or mock draft every three seconds and suggests picks, or runs a practice draft. One-season leagues use Sleeper's draft positions, dynasty leagues use FantasyPros expert rankings. `npx vite-node scripts/roomtest.ts -- 2020 2026 10` replays it: about 0.5 points more of weekly matchups than careful drafting by average position, better in 4 of 7 seasons, so treat it as equal.
+- **Trades** ([`src/trade.ts`](src/trade.ts)): market value from FantasyCalc, plus what the trade does to both starting lineups. Suggested trades are fair on value and help both sides.
+- **Keepers** ([`src/keepers.ts`](src/keepers.ts)): what a player would cost in next year's draft against the pick you give up. Sleeper does not expose the league's cost rule, so it is set on the page.
+- **Season odds** ([`src/season.ts`](src/season.ts)): plays the remaining schedule and playoffs many times. From week 15 on it uses the real bracket.
+- **Rivals** ([`src/rivals.ts`](src/rivals.ts)): position ranks, waiver and trade habits, and tips.
+
+An undrafted Sleeper league opens straight into its draft room. Between seasons the weekly screens are hidden.
 
 ## Watchlist, Draft and Prospects
 

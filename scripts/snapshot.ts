@@ -6,6 +6,7 @@ import { pastProjections } from '../src/sleeper';
 import { SPORTS } from '../src/sports';
 import { PROSPECTS } from '../src/models';
 import { readLog } from '../src/college';
+import { loadMarket, shapeOf } from '../src/market';
 import type { SportKey, Stats, World } from '../src/types';
 
 mkdirSync('dist-artifact/data', { recursive: true });
@@ -26,7 +27,8 @@ export async function freeze(w: World): Promise<World> {
   return { ...w, frozen: true, players };
 }
 for (const s of ['nfl', 'nba', 'clubsoccer:epl'] as SportKey[]) {
-  const text = JSON.stringify(await freeze(await loadDemo(s, () => {})));
+  const world = await loadDemo(s, () => {}), text = JSON.stringify(await freeze(world));
+  if (s === 'nfl') writeFileSync('dist-artifact/data/market.json', JSON.stringify(await loadMarket(shapeOf(world))));
   writeFileSync(`dist-artifact/data/${s.replace(/\W/g, '-')}.json`, text);
   console.log(s, Math.round(text.length / 1024) + ' KB');
 }
