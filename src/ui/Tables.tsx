@@ -31,7 +31,7 @@ export function Pickups() {
     { key: 'star', label: '', show: u => <Star id={proKey(w.sport, u.player.id)} name={u.player.name} /> },
   ];
   return <div className="pane"><div className="head"><div><h1>Pickups</h1><p className="hint">{final ? 'Last week of your season, so only points this week count.' : 'Available players, ranked by what they add to your lineup.'}{me.faab != null ? ` $${me.faab} left to bid.` : ''}</p></div>
-    <button className="small main" onClick={() => g.ask(`Research the waiver wire for me. Which two or three ${on ? on.label + (on.tip ? ` (${on.tip})` : '') + ' ' : ''}adds help my team most${final ? ' this week' : ' from here on'}, who do I drop for each, and what could go wrong?`)}><Icon n="ask" size={18} />Have Claude research</button></div>
+    <button className="small main" onClick={() => g.ask(`Research the waiver wire for me. Which two or three ${on ? on.label + (on.tip ? ` (${on.tip})` : '') + ' ' : ''}adds help my team most${final ? ' this week' : ' from here on'}, who do I drop for each, and what could go wrong?`)}><Icon n="ask" size={18} />Have Research with AI</button></div>
     <Pills label="Position" value={pos} onChange={setPos} options={[['', 'All'], ...has.map((f): [string, string, string?] => [f.value, f.label, f.tip])]} />
     {list.length ? <Table rows={list} cols={cols} id={u => u.player.id} cell={u => <Who p={u.player} />} pick={u => g.player(u.player, u.startsFor)} start="now" /> : <p className="hint">Nobody available would improve this team.</p>}
   </div>;
